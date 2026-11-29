@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { zamowieniaService } from '../services/zamowieniaService';
 import type { Zamowienie } from '../types/zamowienie';
@@ -8,7 +8,11 @@ import { formatDatePl, zl } from '../utils/format';
 
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, loading: authLoading, isAuthenticated, isKlient } = useAuth();
+  const confirmationMessage =
+    (location.state as { confirmationMessage?: string } | null)?.confirmationMessage ?? null;
+  const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const [zamowienia, setZamowienia] = useState<Zamowienie[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,6 +109,19 @@ export const OrdersPage: React.FC = () => {
           <span>Odśwież</span>
         </button>
       </div>
+
+      {confirmationMessage && !bannerDismissed && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-sm text-emerald-900 flex items-center justify-between gap-4">
+          <span>{confirmationMessage}</span>
+          <button
+            type="button"
+            onClick={() => setBannerDismissed(true)}
+            className="text-xs font-semibold text-emerald-700 hover:underline whitespace-nowrap"
+          >
+            Zamknij
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-5 text-rose-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
