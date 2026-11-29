@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import axios from 'axios';
 import { useCart, type CartItem } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
@@ -9,24 +9,51 @@ import { zamowieniaService } from '../services/zamowieniaService';
 import { platnosciService } from '../services/platnosciService';
 import type { AdresKlienta } from '../types/adres_klienta';
 import type { Zamowienie } from '../types/zamowienie';
-import { RxBadge } from './Badges';
+import type { Platnosc, StatusPlatnosci } from '../types/platnosc';
+import { OrderStatusBadge, PlatnoscStatusBadge, RxBadge } from './Badges';
 import { zl } from '../utils/format';
 
 type DeliveryMethod = 'KURIER' | 'PACZKOMAT' | 'ODBIOR_OSOBISTY';
 type MixedFulfillment = 'pickup_all' | 'split';
 
+interface CheckoutResult {
+  orders: Zamowienie[];
+  payments: Platnosc[];
+  paymentStatus: StatusPlatnosci;
+  deliverySummary: string;
+}
+
 const METODY_PLATNOSCI = [
-  { value: 'BLIK', label: 'BLIK', desc: 'Szybka płatność kodem BLIK' },
+  { value: 'BLIK', label: 'BLIK', desc: 'Szybka płatność 6-cyfrowym kodem BLIK' },
   { value: 'KARTA', label: 'Karta płatnicza', desc: 'Visa / Mastercard' },
   { value: 'PRZELEW', label: 'Przelew online', desc: 'Szybki przelew bankowy' },
   { value: 'PRZY_ODBIORZE', label: 'Przy odbiorze', desc: 'Płatność gotówką lub kartą przy odbiorze' },
 ] as const;
 
+const MOCK_BANKS = [
+  'PKO Bank Polski',
+  'mBank',
+  'ING Bank Śląski',
+  'Santander Bank Polska',
+  'Bank Pekao',
+] as const;
+
 const RX_CODE_REGEX = /^\d{4}$/;
 const PESEL_REGEX = /^\d{11}$/;
+const BLIK_REGEX = /^\d{6}$/;
+
+const formatCardNumber = (raw: string) => {
+  const digits = raw.replace(/\D/g, '').slice(0, 16);
+  return digits.replace(/(\d{4})(?=\d)/g, '$1 ');
+};
+
+const formatExpiry = (raw: string) => {
+  const digits = raw.replace(/\D/g, '').slice(0, 4);
+  if (digits.length <= 2) return digits;
+  return `${digits.slice(0, 2)}/${digits.slice(2)}`;
+};
 
 export const CheckoutPage: React.FC = () => {
-  const navigate = useNavigate();
   const { user, loading: authLoading, isAuthenticated, isKlient } = useAuth();
   const { items, count, total, clear } = useCart();
 
@@ -56,10 +83,20 @@ export const CheckoutPage: React.FC = () => {
   // Płatność
   const [metodaPlatnosci, setMetodaPlatnosci] = useState<string>('BLIK');
 
-  // Stan wysyłki i potwierdzenia
+  // Stan wysyłki, bramki płatności i potwierdzenia
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [createdOrder, setCreatedOrder] = useState<Zamowienie | null>(null);
+  const [checkoutResult, setCheckoutResult] = useState<CheckoutResult | null>(null);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+
+  // Pola mockupowej bramki płatności (wyłącznie lokalny stan UI)
+  const [blikCode, setBlikCode] = useState('');
+  const [cardNumber, setCardNumber] = useState('');
+  const [cardExpiry, setCardExpiry] = useState('');
+  const [cardCvv, setCardCvv] = useState('');
+  const [selectedBank, setSelectedBank] = useState<string>(MOCK_BANKS[0]);
+  const [authorizingPayment, setAuthorizingPayment] = useState(false);
+  const [paymentModalError, setPaymentModalError] = useState<string | null>(null);
 
   const rxItems = useMemo(
     () => items.filter((item) => Boolean(item.produkt.wymaga_recepty)),
@@ -72,7 +109,6 @@ export const CheckoutPage: React.FC = () => {
   const hasRx = rxItems.length > 0;
   const hasOtc = otcItems.length > 0;
 
-  // Czy aktualna konfiguracja wymaga adresu dostawy od użytkownika
   const activeDeliveryMethod: DeliveryMethod = useMemo(() => {
     if (!hasRx) return otcDeliveryMethod;
     if (hasRx && !hasOtc) return 'ODBIOR_OSOBISTY';
@@ -126,83 +162,356 @@ export const CheckoutPage: React.FC = () => {
           Składanie zamówień jest dostępne wyłącznie dla kont klientów.
         </p>
         <Link to="/" className="inline-block text-sm font-medium text-teal-700 hover:underline">
-          Wróć do listy produktów
+          Wróć do sklepu
         </Link>
       </div>
     );
   }
 
-  // Ekran potwierdzenia po złożeniu pojedynczego zamówienia
-  if (createdOrder) {
+  const handleConfirmMockPayment = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!checkoutResult) return;
+    setPaymentModalError(null);
+
+    if (metodaPlatnosci === 'BLIK') {
+      if (!BLIK_REGEX.test(blikCode)) {
+        setPaymentModalError('Wprowadź poprawny 6-cyfrowy kod BLIK.');
+        return;
+      }
+    } else if (metodaPlatnosci === 'KARTA') {
+      const digits = cardNumber.replace(/\D/g, '');
+      if (digits.length < 16) {
+        setPaymentModalError('Wprowadź 16-cyfrowy numer karty (mockup).');
+        return;
+      }
+      if (!/^\d{2}\/\d{2}$/.test(cardExpiry)) {
+        setPaymentModalError('Podaj datę ważności w formacie MM/RR.');
+        return;
+      }
+      if (!/^\d{3}$/.test(cardCvv)) {
+        setPaymentModalError('Podaj 3-cyfrowy kod CVV.');
+        return;
+      }
+    }
+
+    setAuthorizingPayment(true);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+
+      const paidAt = new Date().toISOString();
+      await Promise.all(
+        checkoutResult.payments.map((p) =>
+          platnosciService
+            .update(p.id_platnosci, {
+              id_zamowienia: p.id_zamowienia,
+              metoda_platnosci: p.metoda_platnosci,
+              status_platnosci: 'OPLACONA',
+              data_platnosci: paidAt,
+            })
+            .catch((updateErr) => {
+              console.warn('Nie udało się zaktualizować statusu płatności w API:', updateErr);
+            }),
+        ),
+      );
+
+      setCheckoutResult((prev) =>
+        prev ? { ...prev, paymentStatus: 'OPLACONA' } : prev,
+      );
+      setPaymentModalOpen(false);
+    } finally {
+      setAuthorizingPayment(false);
+    }
+  };
+
+  const handlePayLater = () => {
+    if (authorizingPayment) return;
+    setPaymentModalError(null);
+    setPaymentModalOpen(false);
+  };
+
+  // Widok po utworzeniu zamówienia (ciemny modal bramki płatności lub ekran potwierdzenia)
+  if (checkoutResult) {
+    const primaryOrder = checkoutResult.orders[0];
+    const isSplit = checkoutResult.orders.length > 1;
+    const totalOrderSum = checkoutResult.orders.reduce(
+      (sum, order) => sum + Number(order.suma_calkowita ?? 0),
+      0,
+    );
+    const orderNumbersLabel = checkoutResult.orders
+      .map((o) => `#${o.id_zamowienia}`)
+      .join(', ');
+    const detailsPath = isSplit
+      ? '/zamowienia'
+      : `/zamowienia/${primaryOrder.id_zamowienia}`;
+
     return (
-      <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/80 p-8 text-center space-y-5">
-        <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
-          <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-          </svg>
-        </div>
+      <>
+        {/* Ciemny modal bramki płatności (mockup) */}
+        {paymentModalOpen && (
+          <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+            <form
+              onSubmit={handleConfirmMockPayment}
+              className="w-full max-w-md bg-slate-900 text-white rounded-2xl border border-slate-700/80 shadow-2xl overflow-hidden"
+            >
+              <div className="px-6 py-5 border-b border-slate-800 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-xl bg-teal-500/15 border border-teal-500/30 text-teal-400 flex items-center justify-center">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                        d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                      />
+                    </svg>
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-white leading-tight">
+                      Bramka płatności
+                    </h3>
+                    <p className="text-[11px] text-slate-400">
+                      Symulacja płatności • Zamówienie {orderNumbersLabel}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-lg font-bold text-teal-400 whitespace-nowrap">
+                  {zl(totalOrderSum)}
+                </span>
+              </div>
 
-        <div className="space-y-1">
-          <span className="inline-block px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-            Zamówienie przyjęte
-          </span>
-          <h2 className="text-2xl font-bold text-slate-900 pt-2">
-            Dziękujemy za złożenie zamówienia!
-          </h2>
-          <p className="text-sm text-slate-500">
-            Numer Twojego zamówienia:{' '}
-            <span className="font-mono font-bold text-slate-900">
-              #{createdOrder.id_zamowienia}
-            </span>
-          </p>
-        </div>
+              <div className="p-6 space-y-5">
+                {paymentModalError && (
+                  <div className="bg-rose-500/15 border border-rose-500/40 rounded-xl p-3 text-xs text-rose-200">
+                    {paymentModalError}
+                  </div>
+                )}
 
-        <div className="bg-slate-50 rounded-xl p-4 border border-slate-200/80 text-sm space-y-2 text-left">
-          <div className="flex justify-between text-slate-600">
-            <span>Status zamówienia:</span>
-            <span className="font-semibold text-slate-900">{createdOrder.status_zamowienia}</span>
-          </div>
-          <div className="flex justify-between text-slate-600">
-            <span>Sposób odbioru / dostawy:</span>
-            <span className="font-semibold text-slate-900">
-              {activeDeliveryMethod === 'ODBIOR_OSOBISTY'
-                ? 'Odbiór osobisty w aptece'
-                : activeDeliveryMethod === 'PACZKOMAT'
-                  ? `Paczkomat / Punkt odbioru${paczkomatKod.trim() ? ` (${paczkomatKod.trim()})` : ''}`
-                  : 'Kurier'}
-            </span>
-          </div>
-          <div className="flex justify-between text-slate-600">
-            <span>Metoda płatności:</span>
-            <span className="font-semibold text-slate-900">{metodaPlatnosci}</span>
-          </div>
-          <div className="flex justify-between text-slate-600 pt-2 border-t border-slate-200">
-            <span>Suma całkowita:</span>
-            <span className="font-bold text-teal-700">{zl(createdOrder.suma_calkowita)}</span>
-          </div>
-        </div>
+                {metodaPlatnosci === 'BLIK' && (
+                  <div className="space-y-2">
+                    <label
+                      htmlFor="blik_code"
+                      className="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                    >
+                      Kod BLIK (6 cyfr)
+                    </label>
+                    <input
+                      id="blik_code"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      disabled={authorizingPayment}
+                      value={blikCode}
+                      onChange={(e) =>
+                        setBlikCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                      }
+                      placeholder="000 000"
+                      className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-center text-xl font-mono tracking-[0.35em] text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/25"
+                    />
+                    <p className="text-[11px] text-slate-400">
+                      Wpisz dowolne 6 cyfr, aby zasymulować płatność BLIK.
+                    </p>
+                  </div>
+                )}
 
-        <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-          <Link
-            to={`/zamowienia/${createdOrder.id_zamowienia}`}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm rounded-xl transition-all shadow-sm shadow-teal-600/20"
-          >
-            Szczegóły zamówienia
-          </Link>
-          <Link
-            to="/zamowienia"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-sm rounded-xl transition-all"
-          >
-            Moje zamówienia
-          </Link>
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-sm rounded-xl transition-all"
-          >
-            Powrót do listy produktów
-          </Link>
+                {metodaPlatnosci === 'KARTA' && (
+                  <div className="space-y-3.5">
+                    <div>
+                      <label
+                        htmlFor="card_number"
+                        className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5"
+                      >
+                        Numer karty
+                      </label>
+                      <input
+                        id="card_number"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={19}
+                        disabled={authorizingPayment}
+                        value={cardNumber}
+                        onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
+                        placeholder="4000 1234 5678 9010"
+                        className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-500"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label
+                          htmlFor="card_expiry"
+                          className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5"
+                        >
+                          Data ważności
+                        </label>
+                        <input
+                          id="card_expiry"
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={5}
+                          disabled={authorizingPayment}
+                          value={cardExpiry}
+                          onChange={(e) => setCardExpiry(formatExpiry(e.target.value))}
+                          placeholder="12/29"
+                          className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-500"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="card_cvv"
+                          className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5"
+                        >
+                          CVV
+                        </label>
+                        <input
+                          id="card_cvv"
+                          type="password"
+                          inputMode="numeric"
+                          maxLength={3}
+                          disabled={authorizingPayment}
+                          value={cardCvv}
+                          onChange={(e) =>
+                            setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 3))
+                          }
+                          placeholder="123"
+                          className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-500"
+                        />
+                      </div>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Tryb demonstracyjny — dane karty nie są nigdzie wysyłane ani zapisywane.
+                    </p>
+                  </div>
+                )}
+
+                {metodaPlatnosci === 'PRZELEW' && (
+                  <div className="space-y-2.5">
+                    <label
+                      htmlFor="mock_bank"
+                      className="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                    >
+                      Wybierz bank do szybkiego przelewu
+                    </label>
+                    <select
+                      id="mock_bank"
+                      disabled={authorizingPayment}
+                      value={selectedBank}
+                      onChange={(e) => setSelectedBank(e.target.value)}
+                      className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-teal-500"
+                    >
+                      {MOCK_BANKS.map((bank) => (
+                        <option key={bank} value={bank}>
+                          {bank}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-[11px] text-slate-400">
+                      Kliknięcie „Zapłać teraz” zasymuluje natychmiastowe potwierdzenie przelewu.
+                    </p>
+                  </div>
+                )}
+
+                <div className="space-y-2.5 pt-2">
+                  <button
+                    type="submit"
+                    disabled={authorizingPayment}
+                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-teal-500 hover:bg-teal-400 active:bg-teal-600 disabled:opacity-60 text-slate-950 font-bold text-sm rounded-xl transition-all"
+                  >
+                    {authorizingPayment && (
+                      <span className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                    )}
+                    <span>
+                      {authorizingPayment ? 'Autoryzacja płatności...' : 'Zapłać teraz'}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={authorizingPayment}
+                    onClick={handlePayLater}
+                    className="w-full py-2 text-xs font-medium text-slate-400 hover:text-slate-200 disabled:opacity-40 transition-colors"
+                  >
+                    Zapłać później
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Ekran potwierdzenia zamówienia */}
+        <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/80 p-8 text-center space-y-6">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
+            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+            </svg>
+          </div>
+
+          <div className="space-y-1.5">
+            <h2 className="text-2xl font-bold text-slate-900">
+              Dziękujemy za złożenie zamówienia!
+            </h2>
+            <p className="text-sm text-slate-500">
+              {isSplit ? 'Numery Twoich zamówień:' : 'Numer Twojego zamówienia:'}{' '}
+              <span className="font-mono font-bold text-slate-900">
+                {orderNumbersLabel}
+              </span>
+            </p>
+            {isSplit && (
+              <p className="text-xs text-slate-500">
+                Zamówienie #{checkoutResult.orders[0].id_zamowienia} obejmuje leki na receptę (odbiór w aptece), a #{checkoutResult.orders[1].id_zamowienia} produkty bez recepty.
+              </p>
+            )}
+          </div>
+
+          {/* Oba statusy wyraźnie obok siebie */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Status płatności
+              </p>
+              <PlatnoscStatusBadge status={checkoutResult.paymentStatus} />
+            </div>
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Status realizacji
+              </p>
+              <OrderStatusBadge status={primaryOrder.status_zamowienia} />
+            </div>
+          </div>
+
+          <div className="bg-slate-50 rounded-xl p-4 border border-slate-200/80 text-sm space-y-2 text-left">
+            <div className="flex justify-between gap-4 text-slate-600">
+              <span>Sposób odbioru / dostawy:</span>
+              <span className="font-semibold text-slate-900 text-right">
+                {checkoutResult.deliverySummary}
+              </span>
+            </div>
+            <div className="flex justify-between text-slate-600">
+              <span>Metoda płatności:</span>
+              <span className="font-semibold text-slate-900">{metodaPlatnosci}</span>
+            </div>
+            <div className="flex justify-between text-slate-600 pt-2 border-t border-slate-200">
+              <span>Suma całkowita:</span>
+              <span className="font-bold text-teal-700">{zl(totalOrderSum)}</span>
+            </div>
+          </div>
+
+          {/* Dokładnie dwa przyciski akcji */}
+          <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
+            <Link
+              to={detailsPath}
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm rounded-xl transition-all shadow-sm shadow-teal-600/20"
+            >
+              Szczegóły zamówienia
+            </Link>
+            <Link
+              to="/"
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-sm rounded-xl transition-all"
+            >
+              Wróć do sklepu
+            </Link>
+          </div>
         </div>
-      </div>
+      </>
     );
   }
 
@@ -211,7 +520,7 @@ export const CheckoutPage: React.FC = () => {
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-16 text-center">
         <p className="text-slate-700 font-medium">Twój koszyk jest pusty</p>
         <Link to="/" className="inline-block mt-4 text-sm font-medium text-teal-700 hover:underline">
-          Wróć do listy produktów
+          Wróć do sklepu
         </Link>
       </div>
     );
@@ -244,7 +553,6 @@ export const CheckoutPage: React.FC = () => {
       return created.id_adresu;
     }
 
-    // Odbiór osobisty w aptece — kontrakt ZamowienieCreate wymaga id_adresu: number
     if (adresy.length > 0) {
       return adresy[0].id_adresu;
     }
@@ -265,7 +573,7 @@ export const CheckoutPage: React.FC = () => {
     orderItems: CartItem[],
     idAdresu: number,
     idRecepty: number | null,
-  ): Promise<Zamowienie> => {
+  ): Promise<{ order: Zamowienie; payment: Platnosc | null }> => {
     const naglowek = await zamowieniaService.create({
       id_klienta: user.id,
       id_adresu: idAdresu,
@@ -287,8 +595,9 @@ export const CheckoutPage: React.FC = () => {
 
     const fullOrder = await zamowieniaService.getById(naglowek.id_zamowienia);
 
+    let payment: Platnosc | null = null;
     try {
-      await platnosciService.create({
+      payment = await platnosciService.create({
         id_zamowienia: fullOrder.id_zamowienia,
         metoda_platnosci: metodaPlatnosci,
         status_platnosci: 'OCZEKUJACA',
@@ -297,7 +606,7 @@ export const CheckoutPage: React.FC = () => {
       console.warn('Nie udało się zarejestrować rekordu płatności:', paymentErr);
     }
 
-    return fullOrder;
+    return { order: fullOrder, payment };
   };
 
   const handleSubmit = async (e: FormEvent) => {
@@ -318,10 +627,8 @@ export const CheckoutPage: React.FC = () => {
 
     setSubmitting(true);
     try {
-      // 1. Cichy zapis lub wybór adresu wymaganego przez kontrakt API
       const finalAdresId = await resolveOrderAddressId();
 
-      // 2. Obsługa e-recepty (jeśli koszyk zawiera leki Rx)
       let idRecepty: number | null = null;
       if (hasRx) {
         const existingRecepty = await receptyService.getAll({
@@ -345,34 +652,51 @@ export const CheckoutPage: React.FC = () => {
         }
       }
 
-      // 3. Złożenie zamówienia (jedno lub dwa przy rozdzielonym koszyku mieszanym)
+      let orders: Zamowienie[];
+      let payments: Platnosc[];
+      let deliverySummary: string;
+
       if (hasRx && hasOtc && mixedMode === 'split') {
-        const rxOrder = await createSingleOrder(rxItems, finalAdresId, idRecepty);
-        let otcOrder: Zamowienie;
+        const rxRes = await createSingleOrder(rxItems, finalAdresId, idRecepty);
+        let otcRes: { order: Zamowienie; payment: Platnosc | null };
         try {
-          otcOrder = await createSingleOrder(otcItems, finalAdresId, null);
+          otcRes = await createSingleOrder(otcItems, finalAdresId, null);
         } catch (splitErr) {
-          await zamowieniaService.delete(rxOrder.id_zamowienia).catch(() => {});
+          await zamowieniaService.delete(rxRes.order.id_zamowienia).catch(() => {});
           throw splitErr;
         }
-
-        clear();
-        const deliveryLabel =
+        orders = [rxRes.order, otcRes.order];
+        payments = [rxRes.payment, otcRes.payment].filter(
+          (p): p is Platnosc => p !== null,
+        );
+        const otcLabel =
           splitDeliveryMethod === 'PACZKOMAT'
-            ? `Paczkomat / Punkt odbioru${paczkomatKod.trim() ? ` (${paczkomatKod.trim()})` : ''}`
+            ? `Paczkomat${paczkomatKod.trim() ? ` (${paczkomatKod.trim()})` : ''}`
             : 'Kurier';
-        navigate('/zamowienia', {
-          replace: true,
-          state: {
-            confirmationMessage: `Złożono dwa zamówienia: #${rxOrder.id_zamowienia} (leki na receptę — odbiór osobisty w aptece) oraz #${otcOrder.id_zamowienia} (produkty bez recepty — ${deliveryLabel}).`,
-          },
-        });
-        return;
+        deliverySummary = `Apteka (Rx) + ${otcLabel} (bez recepty)`;
+      } else {
+        const singleRes = await createSingleOrder(items, finalAdresId, idRecepty);
+        orders = [singleRes.order];
+        payments = singleRes.payment ? [singleRes.payment] : [];
+        deliverySummary =
+          activeDeliveryMethod === 'ODBIOR_OSOBISTY'
+            ? 'Odbiór osobisty w aptece'
+            : activeDeliveryMethod === 'PACZKOMAT'
+              ? `Paczkomat / Punkt odbioru${paczkomatKod.trim() ? ` (${paczkomatKod.trim()})` : ''}`
+              : 'Kurier';
       }
 
-      const utworzoneZamowienie = await createSingleOrder(items, finalAdresId, idRecepty);
       clear();
-      setCreatedOrder(utworzoneZamowienie);
+      setCheckoutResult({
+        orders,
+        payments,
+        paymentStatus: 'OCZEKUJACA',
+        deliverySummary,
+      });
+
+      const isOnlinePayment = metodaPlatnosci !== 'PRZY_ODBIORZE';
+      setPaymentModalError(null);
+      setPaymentModalOpen(isOnlinePayment);
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const status = err.response?.status;
@@ -428,7 +752,6 @@ export const CheckoutPage: React.FC = () => {
             {deliveryStep}. Sposób dostawy
           </h3>
 
-          {/* Przypadek A: Wyłącznie produkty bez recepty */}
           {!hasRx && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {[
@@ -473,29 +796,25 @@ export const CheckoutPage: React.FC = () => {
             </div>
           )}
 
-          {/* Przypadek B: Wyłącznie leki na receptę */}
           {hasRx && !hasOtc && (
-            <div className="space-y-3">
-              <div className="flex items-start gap-3 p-4 rounded-xl border border-teal-600 bg-teal-50/40">
-                <input
-                  type="radio"
-                  checked
-                  readOnly
-                  className="mt-1 accent-teal-600"
-                />
-                <div>
-                  <p className="text-sm font-semibold text-slate-900">
-                    Odbiór osobisty w aptece (0,00 zł)
-                  </p>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    Leki na receptę mogą zostać odebrane wyłącznie osobiście w aptece.
-                  </p>
-                </div>
+            <div className="flex items-start gap-3 p-4 rounded-xl border border-teal-600 bg-teal-50/40">
+              <input
+                type="radio"
+                checked
+                readOnly
+                className="mt-1 accent-teal-600"
+              />
+              <div>
+                <p className="text-sm font-semibold text-slate-900">
+                  Odbiór osobisty w aptece (0,00 zł)
+                </p>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  Leki na receptę mogą zostać odebrane wyłącznie osobiście w aptece.
+                </p>
               </div>
             </div>
           )}
 
-          {/* Przypadek C: Koszyk mieszany (Rx + OTC) */}
           {hasRx && hasOtc && (
             <div className="space-y-4">
               <p className="text-xs text-slate-600 bg-purple-50 border border-purple-200 rounded-xl p-3">
@@ -616,7 +935,7 @@ export const CheckoutPage: React.FC = () => {
           )}
         </section>
 
-        {/* Adres dostawy (wyświetlany tylko przy Kurierze lub Paczkomacie) */}
+        {/* Adres dostawy */}
         {needsAddressSection && addressStep !== null && (
           <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-4">
             <div className="flex items-center justify-between">

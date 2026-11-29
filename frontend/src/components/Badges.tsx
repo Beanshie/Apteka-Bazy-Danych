@@ -54,22 +54,22 @@ const ORDER_STATUS_CONFIG: Record<
   NOWE: {
     style: 'bg-sky-50 text-sky-700 border-sky-200',
     dot: 'bg-sky-500',
-    label: 'Nowe',
+    label: 'Przyjęte do realizacji',
   },
   OPLACONE: {
     style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dot: 'bg-emerald-500',
-    label: 'Opłacone',
+    label: 'Opłacone — w przygotowaniu',
   },
   W_REALIZACJI: {
     style: 'bg-amber-50 text-amber-700 border-amber-200',
     dot: 'bg-amber-500',
-    label: 'W realizacji',
+    label: 'W trakcie realizacji',
   },
   WYSLANE: {
     style: 'bg-amber-50 text-amber-700 border-amber-200',
     dot: 'bg-amber-500',
-    label: 'Wysłane',
+    label: 'W dostawie',
   },
   ZREALIZOWANE: {
     style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -146,22 +146,22 @@ const PLATNOSC_STATUS_CONFIG: Record<
   OCZEKUJACA: {
     style: 'bg-amber-50 text-amber-700 border-amber-200',
     dot: 'bg-amber-500',
-    label: 'Oczekująca',
+    label: 'Oczekuje na płatność',
   },
   OPLACONA: {
     style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dot: 'bg-emerald-500',
-    label: 'Opłacona',
+    label: 'Opłacone',
   },
   NIEUDANA: {
     style: 'bg-rose-50 text-rose-700 border-rose-200',
     dot: 'bg-rose-500',
-    label: 'Nieudana',
+    label: 'Nieopłacone / Odrzucone',
   },
   ZWROCONA: {
     style: 'bg-slate-100 text-slate-700 border-slate-300',
     dot: 'bg-slate-500',
-    label: 'Zwrócona',
+    label: 'Zwrócone',
   },
 };
 
