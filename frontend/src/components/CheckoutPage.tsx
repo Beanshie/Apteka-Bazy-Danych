@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { useCart } from '../context/CartContext';
+import { useCart, type CartItem } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { adresyService } from '../services/adresyService';
 import { receptyService } from '../services/receptyService';
@@ -12,14 +12,21 @@ import type { Zamowienie } from '../types/zamowienie';
 import { RxBadge } from './Badges';
 import { zl } from '../utils/format';
 
+type DeliveryMethod = 'KURIER' | 'PACZKOMAT' | 'ODBIOR_OSOBISTY';
+type MixedFulfillment = 'pickup_all' | 'split';
+
 const METODY_PLATNOSCI = [
   { value: 'BLIK', label: 'BLIK', desc: 'Szybka płatność kodem BLIK' },
   { value: 'KARTA', label: 'Karta płatnicza', desc: 'Visa / Mastercard' },
   { value: 'PRZELEW', label: 'Przelew online', desc: 'Szybki przelew bankowy' },
-  { value: 'PRZY_ODBIORZE', label: 'Przy odbiorze', desc: 'Płatność gotówką lub kartą u kuriera' },
+  { value: 'PRZY_ODBIORZE', label: 'Przy odbiorze', desc: 'Płatność gotówką lub kartą przy odbiorze' },
 ] as const;
 
+const RX_CODE_REGEX = /^\d{4}$/;
+const PESEL_REGEX = /^\d{11}$/;
+
 export const CheckoutPage: React.FC = () => {
+  const navigate = useNavigate();
   const { user, loading: authLoading, isAuthenticated, isKlient } = useAuth();
   const { items, count, total, clear } = useCart();
 
@@ -27,16 +34,23 @@ export const CheckoutPage: React.FC = () => {
   const [loadingAdresy, setLoadingAdresy] = useState(true);
   const [selectedAdresId, setSelectedAdresId] = useState<number | 'new'>('new');
 
-  // Formularz nowego adresu
+  // Sposób dostawy
+  const [otcDeliveryMethod, setOtcDeliveryMethod] = useState<DeliveryMethod>('KURIER');
+  const [mixedMode, setMixedMode] = useState<MixedFulfillment>('pickup_all');
+  const [splitDeliveryMethod, setSplitDeliveryMethod] = useState<'KURIER' | 'PACZKOMAT'>('KURIER');
+  const [paczkomatKod, setPaczkomatKod] = useState('');
+
+  // Formularz nowego adresu (zapisywany po cichu przy składaniu zamówienia)
   const [ulica, setUlica] = useState('');
   const [numerDomu, setNumerDomu] = useState('');
   const [numerMieszkania, setNumerMieszkania] = useState('');
   const [kodPocztowy, setKodPocztowy] = useState('');
   const [miasto, setMiasto] = useState('');
-  const [savingAdres, setSavingAdres] = useState(false);
+  const [saveAddressToAccount, setSaveAddressToAccount] = useState(true);
 
   // Recepta (Rx)
   const [kodRecepty, setKodRecepty] = useState('');
+  const [kodReceptyTouched, setKodReceptyTouched] = useState(false);
   const [peselPacjenta, setPeselPacjenta] = useState('');
 
   // Płatność
@@ -47,10 +61,26 @@ export const CheckoutPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [createdOrder, setCreatedOrder] = useState<Zamowienie | null>(null);
 
-  const requiresRx = useMemo(
-    () => items.some((item) => Boolean(item.produkt.wymaga_recepty)),
+  const rxItems = useMemo(
+    () => items.filter((item) => Boolean(item.produkt.wymaga_recepty)),
     [items],
   );
+  const otcItems = useMemo(
+    () => items.filter((item) => !item.produkt.wymaga_recepty),
+    [items],
+  );
+  const hasRx = rxItems.length > 0;
+  const hasOtc = otcItems.length > 0;
+
+  // Czy aktualna konfiguracja wymaga adresu dostawy od użytkownika
+  const activeDeliveryMethod: DeliveryMethod = useMemo(() => {
+    if (!hasRx) return otcDeliveryMethod;
+    if (hasRx && !hasOtc) return 'ODBIOR_OSOBISTY';
+    return mixedMode === 'split' ? splitDeliveryMethod : 'ODBIOR_OSOBISTY';
+  }, [hasRx, hasOtc, otcDeliveryMethod, mixedMode, splitDeliveryMethod]);
+
+  const needsAddressSection = activeDeliveryMethod !== 'ODBIOR_OSOBISTY';
+  const isPaczkomatSelected = activeDeliveryMethod === 'PACZKOMAT';
 
   const loadAdresy = useCallback(async () => {
     if (!user || !isKlient) return;
@@ -102,7 +132,7 @@ export const CheckoutPage: React.FC = () => {
     );
   }
 
-  // Ekran potwierdzenia po złożeniu zamówienia
+  // Ekran potwierdzenia po złożeniu pojedynczego zamówienia
   if (createdOrder) {
     return (
       <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/80 p-8 text-center space-y-5">
@@ -131,6 +161,16 @@ export const CheckoutPage: React.FC = () => {
           <div className="flex justify-between text-slate-600">
             <span>Status zamówienia:</span>
             <span className="font-semibold text-slate-900">{createdOrder.status_zamowienia}</span>
+          </div>
+          <div className="flex justify-between text-slate-600">
+            <span>Sposób odbioru / dostawy:</span>
+            <span className="font-semibold text-slate-900">
+              {activeDeliveryMethod === 'ODBIOR_OSOBISTY'
+                ? 'Odbiór osobisty w aptece'
+                : activeDeliveryMethod === 'PACZKOMAT'
+                  ? `Paczkomat / Punkt odbioru${paczkomatKod.trim() ? ` (${paczkomatKod.trim()})` : ''}`
+                  : 'Kurier'}
+            </span>
           </div>
           <div className="flex justify-between text-slate-600">
             <span>Metoda płatności:</span>
@@ -177,14 +217,19 @@ export const CheckoutPage: React.FC = () => {
     );
   }
 
-  const handleSaveNewAdres = async () => {
-    setError(null);
-    if (!ulica.trim() || !numerDomu.trim() || !kodPocztowy.trim() || !miasto.trim()) {
-      setError('Wypełnij wszystkie wymagane pola adresu dostawy.');
-      return null;
-    }
-    setSavingAdres(true);
-    try {
+  const isRxCodeValid = RX_CODE_REGEX.test(kodRecepty);
+  const isPeselValid = PESEL_REGEX.test(peselPacjenta);
+  const showRxCodeError = hasRx && kodReceptyTouched && !isRxCodeValid;
+  const isRxIncomplete = hasRx && (!isRxCodeValid || !isPeselValid);
+
+  const resolveOrderAddressId = async (): Promise<number> => {
+    if (needsAddressSection) {
+      if (selectedAdresId !== 'new') {
+        return selectedAdresId;
+      }
+      if (!ulica.trim() || !numerDomu.trim() || !kodPocztowy.trim() || !miasto.trim()) {
+        throw new Error('Wypełnij wszystkie wymagane pola adresu dostawy.');
+      }
       const created = await adresyService.create({
         id_klienta: user.id,
         ulica: ulica.trim(),
@@ -193,42 +238,79 @@ export const CheckoutPage: React.FC = () => {
         kod_pocztowy: kodPocztowy.trim(),
         miasto: miasto.trim(),
       });
-      setAdresy((prev) => [...prev, created]);
-      setSelectedAdresId(created.id_adresu);
-      setUlica('');
-      setNumerDomu('');
-      setNumerMieszkania('');
-      setKodPocztowy('');
-      setMiasto('');
-      return created.id_adresu;
-    } catch (err) {
-      if (axios.isAxiosError(err) && err.response?.status === 400) {
-        setError('Nieprawidłowe dane adresowe. Sprawdź długość i poprawność pól.');
-      } else {
-        setError('Nie udało się zapisać nowego adresu dostawy.');
+      if (saveAddressToAccount) {
+        setAdresy((prev) => [...prev, created]);
       }
-      return null;
-    } finally {
-      setSavingAdres(false);
+      return created.id_adresu;
     }
+
+    // Odbiór osobisty w aptece — kontrakt ZamowienieCreate wymaga id_adresu: number
+    if (adresy.length > 0) {
+      return adresy[0].id_adresu;
+    }
+
+    const pickupAdres = await adresyService.create({
+      id_klienta: user.id,
+      ulica: 'Odbiór osobisty w aptece',
+      numer_domu: '1',
+      numer_mieszkania: null,
+      kod_pocztowy: '00-000',
+      miasto: 'Apteka',
+    });
+    setAdresy((prev) => [...prev, pickupAdres]);
+    return pickupAdres.id_adresu;
   };
 
-  const isRxMissing = requiresRx && (!kodRecepty.trim() || !peselPacjenta.trim());
+  const createSingleOrder = async (
+    orderItems: CartItem[],
+    idAdresu: number,
+    idRecepty: number | null,
+  ): Promise<Zamowienie> => {
+    const naglowek = await zamowieniaService.create({
+      id_klienta: user.id,
+      id_adresu: idAdresu,
+      status_zamowienia: 'NOWE',
+    });
+
+    try {
+      for (const { produkt, ilosc } of orderItems) {
+        await zamowieniaService.addPozycja(naglowek.id_zamowienia, {
+          id_produktu: produkt.id_produktu,
+          ilosc,
+          id_recepty: produkt.wymaga_recepty ? idRecepty : null,
+        });
+      }
+    } catch (itemErr) {
+      await zamowieniaService.delete(naglowek.id_zamowienia).catch(() => {});
+      throw itemErr;
+    }
+
+    const fullOrder = await zamowieniaService.getById(naglowek.id_zamowienia);
+
+    try {
+      await platnosciService.create({
+        id_zamowienia: fullOrder.id_zamowienia,
+        metoda_platnosci: metodaPlatnosci,
+        status_platnosci: 'OCZEKUJACA',
+      });
+    } catch (paymentErr) {
+      console.warn('Nie udało się zarejestrować rekordu płatności:', paymentErr);
+    }
+
+    return fullOrder;
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
 
-    if (requiresRx) {
-      if (!kodRecepty.trim()) {
-        setError('W koszyku znajdują się leki wydawane na receptę (Rx). Podaj kod recepty.');
+    if (hasRx) {
+      setKodReceptyTouched(true);
+      if (!RX_CODE_REGEX.test(kodRecepty)) {
+        setError('Kod e-recepty musi składać się dokładnie z 4 cyfr.');
         return;
       }
-      if (kodRecepty.trim().length > 10) {
-        setError('Kod recepty może mieć maksymalnie 10 znaków.');
-        return;
-      }
-      if (!peselPacjenta.trim() || peselPacjenta.trim().length !== 11) {
+      if (!PESEL_REGEX.test(peselPacjenta)) {
         setError('Podaj poprawny 11-cyfrowy numer PESEL pacjenta wymagany dla recepty.');
         return;
       }
@@ -236,28 +318,15 @@ export const CheckoutPage: React.FC = () => {
 
     setSubmitting(true);
     try {
-      // 1. Ustalenie lub utworzenie adresu dostawy
-      let finalAdresId: number;
-      if (selectedAdresId === 'new') {
-        const createdAdresId = await handleSaveNewAdres();
-        if (!createdAdresId) {
-          setSubmitting(false);
-          return;
-        }
-        finalAdresId = createdAdresId;
-      } else {
-        finalAdresId = selectedAdresId;
-      }
+      // 1. Cichy zapis lub wybór adresu wymaganego przez kontrakt API
+      const finalAdresId = await resolveOrderAddressId();
 
-      // 2. Obsługa recepty (jeśli wymagana przez produkty Rx w koszyku)
+      // 2. Obsługa e-recepty (jeśli koszyk zawiera leki Rx)
       let idRecepty: number | null = null;
-      if (requiresRx) {
-        const trimmedCode = kodRecepty.trim();
-        const trimmedPesel = peselPacjenta.trim();
-
+      if (hasRx) {
         const existingRecepty = await receptyService.getAll({
           id_klienta: user.id,
-          kod_recepty: trimmedCode,
+          kod_recepty: kodRecepty,
         });
         const validExisting = existingRecepty.find(
           (r) => r.status_recepty === 'NOWA' || r.status_recepty === 'ZWERYFIKOWANA',
@@ -268,50 +337,40 @@ export const CheckoutPage: React.FC = () => {
         } else {
           const nowaRecepta = await receptyService.create({
             id_klienta: user.id,
-            kod_recepty: trimmedCode,
-            pesel_pacjenta: trimmedPesel,
+            kod_recepty: kodRecepty,
+            pesel_pacjenta: peselPacjenta,
             status_recepty: 'NOWA',
           });
           idRecepty = nowaRecepta.id_recepty;
         }
       }
 
-      // 3. Utworzenie nagłówka zamówienia (POST /api/v1/zamowienia) i dodanie pozycji
-      const naglowekZamowienia = await zamowieniaService.create({
-        id_klienta: user.id,
-        id_adresu: finalAdresId,
-        status_zamowienia: 'NOWE',
-      });
-
-      try {
-        for (const { produkt, ilosc } of items) {
-          await zamowieniaService.addPozycja(naglowekZamowienia.id_zamowienia, {
-            id_produktu: produkt.id_produktu,
-            ilosc,
-            id_recepty: produkt.wymaga_recepty ? idRecepty : null,
-          });
+      // 3. Złożenie zamówienia (jedno lub dwa przy rozdzielonym koszyku mieszanym)
+      if (hasRx && hasOtc && mixedMode === 'split') {
+        const rxOrder = await createSingleOrder(rxItems, finalAdresId, idRecepty);
+        let otcOrder: Zamowienie;
+        try {
+          otcOrder = await createSingleOrder(otcItems, finalAdresId, null);
+        } catch (splitErr) {
+          await zamowieniaService.delete(rxOrder.id_zamowienia).catch(() => {});
+          throw splitErr;
         }
-      } catch (itemErr) {
-        await zamowieniaService.delete(naglowekZamowienia.id_zamowienia).catch(() => {});
-        throw itemErr;
-      }
 
-      const utworzoneZamowienie = await zamowieniaService.getById(
-        naglowekZamowienia.id_zamowienia,
-      );
-
-      // 4. Rejestracja płatności dla zamówienia (POST /api/v1/platnosci)
-      try {
-        await platnosciService.create({
-          id_zamowienia: utworzoneZamowienie.id_zamowienia,
-          metoda_platnosci: metodaPlatnosci,
-          status_platnosci: 'OCZEKUJACA',
+        clear();
+        const deliveryLabel =
+          splitDeliveryMethod === 'PACZKOMAT'
+            ? `Paczkomat / Punkt odbioru${paczkomatKod.trim() ? ` (${paczkomatKod.trim()})` : ''}`
+            : 'Kurier';
+        navigate('/zamowienia', {
+          replace: true,
+          state: {
+            confirmationMessage: `Złożono dwa zamówienia: #${rxOrder.id_zamowienia} (leki na receptę — odbiór osobisty w aptece) oraz #${otcOrder.id_zamowienia} (produkty bez recepty — ${deliveryLabel}).`,
+          },
         });
-      } catch (paymentErr) {
-        console.warn('Nie udało się zarejestrować rekordu płatności:', paymentErr);
+        return;
       }
 
-      // 5. Wyczyszczenie koszyka i wyświetlenie potwierdzenia
+      const utworzoneZamowienie = await createSingleOrder(items, finalAdresId, idRecepty);
       clear();
       setCreatedOrder(utworzoneZamowienie);
     } catch (err) {
@@ -324,7 +383,7 @@ export const CheckoutPage: React.FC = () => {
         } else if (status === 404) {
           setError('Nie znaleziono powiązanego rekordu (klienta, adresu, produktu lub recepty).');
         } else if (status === 409) {
-          setError('Konflikt danych (409) — np. podany kod recepty jest już przypisany do innego rekordu.');
+          setError('Konflikt danych (409) — sprawdź poprawność wprowadzonych danych.');
         } else {
           setError('Wystąpił błąd serwera podczas składania zamówienia.');
         }
@@ -335,6 +394,12 @@ export const CheckoutPage: React.FC = () => {
       setSubmitting(false);
     }
   };
+
+  let sectionStep = 1;
+  const deliveryStep = sectionStep++;
+  const addressStep = needsAddressSection ? sectionStep++ : null;
+  const rxStep = hasRx ? sectionStep++ : null;
+  const paymentStep = sectionStep++;
 
   return (
     <form onSubmit={handleSubmit} className="grid lg:grid-cols-[1fr_360px] gap-6 items-start">
@@ -357,171 +422,368 @@ export const CheckoutPage: React.FC = () => {
           </div>
         )}
 
-        {/* 1. Adres dostawy */}
+        {/* Sekcja sposobu dostawy / odbioru */}
         <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-slate-900">1. Adres dostawy</h3>
-            {adresy.length > 0 && selectedAdresId !== 'new' && (
-              <button
-                type="button"
-                onClick={() => setSelectedAdresId('new')}
-                className="text-xs font-semibold text-teal-700 hover:underline"
-              >
-                + Dodaj nowy adres
-              </button>
-            )}
-          </div>
+          <h3 className="text-base font-bold text-slate-900">
+            {deliveryStep}. Sposób dostawy
+          </h3>
 
-          {loadingAdresy ? (
-            <p className="text-xs text-slate-500">Pobieranie zapisanych adresów...</p>
-          ) : (
-            <div className="space-y-3">
-              {adresy.map((adres) => (
+          {/* Przypadek A: Wyłącznie produkty bez recepty */}
+          {!hasRx && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {[
+                {
+                  value: 'KURIER' as const,
+                  label: 'Kurier',
+                  desc: 'Dostawa pod wskazany adres',
+                },
+                {
+                  value: 'PACZKOMAT' as const,
+                  label: 'Paczkomat / Punkt odbioru',
+                  desc: 'Odbiór w wybranym punkcie',
+                },
+                {
+                  value: 'ODBIOR_OSOBISTY' as const,
+                  label: 'Odbiór osobisty w aptece',
+                  desc: 'Bezpłatnie (0,00 zł)',
+                },
+              ].map((opt) => (
                 <label
-                  key={adres.id_adresu}
+                  key={opt.value}
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
-                    selectedAdresId === adres.id_adresu
+                    otcDeliveryMethod === opt.value
                       ? 'border-teal-600 bg-teal-50/40'
                       : 'border-slate-200 hover:bg-slate-50'
                   }`}
                 >
                   <input
                     type="radio"
-                    name="adres"
-                    checked={selectedAdresId === adres.id_adresu}
-                    onChange={() => setSelectedAdresId(adres.id_adresu)}
+                    name="otc_delivery"
+                    value={opt.value}
+                    checked={otcDeliveryMethod === opt.value}
+                    onChange={() => setOtcDeliveryMethod(opt.value)}
                     className="mt-1 accent-teal-600"
                   />
-                  <div className="text-sm">
-                    <p className="font-semibold text-slate-900">
-                      ul. {adres.ulica} {adres.numer_domu}
-                      {adres.numer_mieszkania ? `/${adres.numer_mieszkania}` : ''}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {adres.kod_pocztowy} {adres.miasto}
-                    </p>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">{opt.label}</p>
+                    <p className="text-xs text-slate-500">{opt.desc}</p>
                   </div>
                 </label>
               ))}
+            </div>
+          )}
 
-              {selectedAdresId === 'new' && (
-                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-                      Nowy adres dostawy
-                    </span>
-                    {adresy.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setSelectedAdresId(adresy[0].id_adresu)}
-                        className="text-xs text-slate-500 hover:text-slate-800"
+          {/* Przypadek B: Wyłącznie leki na receptę */}
+          {hasRx && !hasOtc && (
+            <div className="space-y-3">
+              <div className="flex items-start gap-3 p-4 rounded-xl border border-teal-600 bg-teal-50/40">
+                <input
+                  type="radio"
+                  checked
+                  readOnly
+                  className="mt-1 accent-teal-600"
+                />
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">
+                    Odbiór osobisty w aptece (0,00 zł)
+                  </p>
+                  <p className="text-xs text-slate-600 mt-0.5">
+                    Leki na receptę mogą zostać odebrane wyłącznie osobiście w aptece.
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Przypadek C: Koszyk mieszany (Rx + OTC) */}
+          {hasRx && hasOtc && (
+            <div className="space-y-4">
+              <p className="text-xs text-slate-600 bg-purple-50 border border-purple-200 rounded-xl p-3">
+                Twój koszyk zawiera zarówno leki na receptę (Rx), jak i produkty bez recepty.
+                Leki na receptę mogą zostać odebrane wyłącznie osobiście w aptece.
+              </p>
+
+              <div className="space-y-2.5">
+                <label
+                  className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                    mixedMode === 'pickup_all'
+                      ? 'border-teal-600 bg-teal-50/40'
+                      : 'border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="mixed_mode"
+                    checked={mixedMode === 'pickup_all'}
+                    onChange={() => setMixedMode('pickup_all')}
+                    className="mt-1 accent-teal-600"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      Odbiorę całe zamówienie osobiście w aptece
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Jedno zamówienie obejmujące wszystkie produkty (0,00 zł).
+                    </p>
+                  </div>
+                </label>
+
+                <label
+                  className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                    mixedMode === 'split'
+                      ? 'border-teal-600 bg-teal-50/40'
+                      : 'border-slate-200 hover:bg-slate-50'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="mixed_mode"
+                    checked={mixedMode === 'split'}
+                    onChange={() => setMixedMode('split')}
+                    className="mt-1 accent-teal-600"
+                  />
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      Leki na receptę odbiorę w aptece, a pozostałe produkty chcę z dostawą
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Utworzymy dwa osobne zamówienia: jedno dla leków Rx ({rxItems.length} poz.) i drugie z dostawą dla produktów bez recepty ({otcItems.length} poz.).
+                    </p>
+                  </div>
+                </label>
+              </div>
+
+              {mixedMode === 'split' && (
+                <div className="pt-3 border-t border-slate-100 space-y-2.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    Dostawa dla produktów bez recepty
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {[
+                      { value: 'KURIER' as const, label: 'Kurier', desc: 'Dostawa pod wskazany adres' },
+                      {
+                        value: 'PACZKOMAT' as const,
+                        label: 'Paczkomat / Punkt odbioru',
+                        desc: 'Odbiór w wybranym punkcie',
+                      },
+                    ].map((opt) => (
+                      <label
+                        key={opt.value}
+                        className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                          splitDeliveryMethod === opt.value
+                            ? 'border-teal-600 bg-teal-50/40'
+                            : 'border-slate-200 hover:bg-slate-50'
+                        }`}
                       >
-                        Wybierz zapisany adres
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="sm:col-span-2">
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        Ulica *
+                        <input
+                          type="radio"
+                          name="split_delivery"
+                          value={opt.value}
+                          checked={splitDeliveryMethod === opt.value}
+                          onChange={() => setSplitDeliveryMethod(opt.value)}
+                          className="mt-1 accent-teal-600"
+                        />
+                        <div>
+                          <p className="text-sm font-semibold text-slate-900">{opt.label}</p>
+                          <p className="text-xs text-slate-500">{opt.desc}</p>
+                        </div>
                       </label>
-                      <input
-                        type="text"
-                        required={selectedAdresId === 'new'}
-                        maxLength={100}
-                        value={ulica}
-                        onChange={(e) => setUlica(e.target.value)}
-                        placeholder="np. Floriańska"
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        Nr domu *
-                      </label>
-                      <input
-                        type="text"
-                        required={selectedAdresId === 'new'}
-                        maxLength={10}
-                        value={numerDomu}
-                        onChange={(e) => setNumerDomu(e.target.value)}
-                        placeholder="np. 12A"
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        Nr mieszkania
-                      </label>
-                      <input
-                        type="text"
-                        maxLength={10}
-                        value={numerMieszkania}
-                        onChange={(e) => setNumerMieszkania(e.target.value)}
-                        placeholder="opcjonalnie"
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        Kod pocztowy *
-                      </label>
-                      <input
-                        type="text"
-                        required={selectedAdresId === 'new'}
-                        maxLength={10}
-                        value={kodPocztowy}
-                        onChange={(e) => setKodPocztowy(e.target.value)}
-                        placeholder="31-155"
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-slate-600 mb-1">
-                        Miasto *
-                      </label>
-                      <input
-                        type="text"
-                        required={selectedAdresId === 'new'}
-                        maxLength={50}
-                        value={miasto}
-                        onChange={(e) => setMiasto(e.target.value)}
-                        placeholder="Kraków"
-                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={savingAdres}
-                      onClick={handleSaveNewAdres}
-                      className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 disabled:opacity-50 text-white text-xs font-medium transition-all"
-                    >
-                      {savingAdres ? 'Zapisywanie adresu...' : 'Zapisz adres na koncie'}
-                    </button>
+                    ))}
                   </div>
                 </div>
               )}
             </div>
           )}
+
+          {isPaczkomatSelected && (
+            <div className="pt-2">
+              <label
+                htmlFor="paczkomat_kod"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+              >
+                Kod paczkomatu / punktu odbioru
+              </label>
+              <input
+                id="paczkomat_kod"
+                type="text"
+                maxLength={30}
+                value={paczkomatKod}
+                onChange={(e) => setPaczkomatKod(e.target.value)}
+                placeholder="np. KRA01M"
+                className="w-full sm:max-w-xs px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+              />
+            </div>
+          )}
         </section>
 
-        {/* 2. Recepta (Rx) - wyświetlana gdy w koszyku jest produkt wymagający recepty */}
-        {requiresRx && (
+        {/* Adres dostawy (wyświetlany tylko przy Kurierze lub Paczkomacie) */}
+        {needsAddressSection && addressStep !== null && (
+          <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">
+                {addressStep}. Adres dostawy
+              </h3>
+              {adresy.length > 0 && selectedAdresId !== 'new' && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedAdresId('new')}
+                  className="text-xs font-semibold text-teal-700 hover:underline"
+                >
+                  + Dodaj nowy adres
+                </button>
+              )}
+            </div>
+
+            {loadingAdresy ? (
+              <p className="text-xs text-slate-500">Pobieranie zapisanych adresów...</p>
+            ) : (
+              <div className="space-y-3">
+                {adresy.map((adres) => (
+                  <label
+                    key={adres.id_adresu}
+                    className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
+                      selectedAdresId === adres.id_adresu
+                        ? 'border-teal-600 bg-teal-50/40'
+                        : 'border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="adres"
+                      checked={selectedAdresId === adres.id_adresu}
+                      onChange={() => setSelectedAdresId(adres.id_adresu)}
+                      className="mt-1 accent-teal-600"
+                    />
+                    <div className="text-sm">
+                      <p className="font-semibold text-slate-900">
+                        ul. {adres.ulica} {adres.numer_domu}
+                        {adres.numer_mieszkania ? `/${adres.numer_mieszkania}` : ''}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        {adres.kod_pocztowy} {adres.miasto}
+                      </p>
+                    </div>
+                  </label>
+                ))}
+
+                {selectedAdresId === 'new' && (
+                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        Nowy adres dostawy
+                      </span>
+                      {adresy.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedAdresId(adresy[0].id_adresu)}
+                          className="text-xs text-slate-500 hover:text-slate-800"
+                        >
+                          Wybierz zapisany adres
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2">
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          Ulica *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={100}
+                          value={ulica}
+                          onChange={(e) => setUlica(e.target.value)}
+                          placeholder="np. Floriańska"
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          Nr domu *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={10}
+                          value={numerDomu}
+                          onChange={(e) => setNumerDomu(e.target.value)}
+                          placeholder="np. 12A"
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          Nr mieszkania
+                        </label>
+                        <input
+                          type="text"
+                          maxLength={10}
+                          value={numerMieszkania}
+                          onChange={(e) => setNumerMieszkania(e.target.value)}
+                          placeholder="opcjonalnie"
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          Kod pocztowy *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={10}
+                          value={kodPocztowy}
+                          onChange={(e) => setKodPocztowy(e.target.value)}
+                          placeholder="31-155"
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                          Miasto *
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={50}
+                          value={miasto}
+                          onChange={(e) => setMiasto(e.target.value)}
+                          placeholder="Kraków"
+                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                        />
+                      </div>
+                    </div>
+
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none pt-1">
+                      <input
+                        type="checkbox"
+                        checked={saveAddressToAccount}
+                        onChange={(e) => setSaveAddressToAccount(e.target.checked)}
+                        className="accent-teal-600 rounded"
+                      />
+                      <span>Zapisz ten adres na moim koncie</span>
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Dane e-Recepty (Rx) */}
+        {hasRx && rxStep !== null && (
           <section className="bg-white rounded-2xl shadow-sm border border-amber-200 p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h3 className="text-base font-bold text-slate-900">
-                  2. Dane e-Recepty (wymagane dla leków Rx)
+                  {rxStep}. Dane e-Recepty (wymagane dla leków Rx)
                 </h3>
                 <p className="text-xs text-slate-500">
-                  W koszyku znajdują się produkty wydawane wyłącznie z przepisu lekarza.
+                  Podaj 4-cyfrowy kod e-recepty oraz PESEL pacjenta.
                 </p>
               </div>
               <RxBadge required={true} />
@@ -529,34 +791,58 @@ export const CheckoutPage: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label htmlFor="kod_recepty" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Kod recepty (do 10 znaków) *
+                <label
+                  htmlFor="kod_recepty"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+                >
+                  Kod e-recepty (4 cyfry) *
                 </label>
                 <input
                   id="kod_recepty"
                   type="text"
+                  inputMode="numeric"
+                  pattern="\d{4}"
                   required
-                  maxLength={10}
+                  minLength={4}
+                  maxLength={4}
                   value={kodRecepty}
-                  onChange={(e) => setKodRecepty(e.target.value)}
-                  placeholder="np. RX1234"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  onChange={(e) =>
+                    setKodRecepty(e.target.value.replace(/\D/g, '').slice(0, 4))
+                  }
+                  onBlur={() => setKodReceptyTouched(true)}
+                  placeholder="1234"
+                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-teal-500/20 ${
+                    showRxCodeError
+                      ? 'border-rose-400 focus:border-rose-500'
+                      : 'border-slate-200 focus:border-teal-500'
+                  }`}
                 />
+                {showRxCodeError && (
+                  <p className="text-xs text-rose-600 mt-1">
+                    Kod e-recepty musi składać się dokładnie z 4 cyfr.
+                  </p>
+                )}
               </div>
 
               <div>
-                <label htmlFor="pesel_pacjenta" className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
+                <label
+                  htmlFor="pesel_pacjenta"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+                >
                   PESEL pacjenta (11 cyfr) *
                 </label>
                 <input
                   id="pesel_pacjenta"
                   type="text"
+                  inputMode="numeric"
                   required
                   minLength={11}
                   maxLength={11}
                   value={peselPacjenta}
-                  onChange={(e) => setPeselPacjenta(e.target.value.replace(/\D/g, ''))}
-                  placeholder="np. 90010112345"
+                  onChange={(e) =>
+                    setPeselPacjenta(e.target.value.replace(/\D/g, '').slice(0, 11))
+                  }
+                  placeholder="90010112345"
                   className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
                 />
               </div>
@@ -564,10 +850,10 @@ export const CheckoutPage: React.FC = () => {
           </section>
         )}
 
-        {/* 3. Metoda płatności */}
+        {/* Metoda płatności */}
         <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-4">
           <h3 className="text-base font-bold text-slate-900">
-            {requiresRx ? '3. Metoda płatności' : '2. Metoda płatności'}
+            {paymentStep}. Metoda płatności
           </h3>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -626,27 +912,41 @@ export const CheckoutPage: React.FC = () => {
             <span>Liczba sztuk</span>
             <span>{count}</span>
           </div>
+          <div className="flex justify-between text-slate-600">
+            <span>Odbiór / dostawa</span>
+            <span className="font-medium text-slate-800">
+              {hasRx && hasOtc && mixedMode === 'split'
+                ? 'Apteka (Rx) + Dostawa'
+                : activeDeliveryMethod === 'ODBIOR_OSOBISTY'
+                  ? 'W aptece (0,00 zł)'
+                  : activeDeliveryMethod === 'PACZKOMAT'
+                    ? 'Paczkomat'
+                    : 'Kurier'}
+            </span>
+          </div>
           <div className="flex justify-between items-baseline pt-2 border-t border-slate-100">
             <span className="font-medium text-slate-700">Do zapłaty</span>
             <span className="text-xl font-bold text-slate-900">{zl(total)}</span>
           </div>
         </div>
 
-        {isRxMissing && (
+        {isRxIncomplete && (
           <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
-            Uzupełnij kod recepty oraz PESEL pacjenta, aby odblokować złożenie zamówienia.
+            Uzupełnij 4-cyfrowy kod e-recepty oraz 11-cyfrowy PESEL pacjenta, aby złożyć zamówienie.
           </p>
         )}
 
         <button
           type="submit"
-          disabled={submitting || isRxMissing}
+          disabled={submitting || isRxIncomplete}
           className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 disabled:opacity-50 text-white font-semibold text-sm rounded-xl transition-all shadow-sm hover:shadow-md shadow-teal-600/20"
         >
           {submitting && (
             <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
           )}
-          <span>{submitting ? 'Składanie zamówienia...' : 'Potwierdź i zamów'}</span>
+          <span>
+            {submitting ? 'Składanie zamówienia...' : 'Potwierdź i złóż zamówienie'}
+          </span>
         </button>
       </aside>
     </form>
