@@ -173,7 +173,7 @@ export const OrderDetailsPage: React.FC = () => {
         </Link>
         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-rose-900 space-y-3">
           <h3 className="font-semibold text-rose-950">
-            Nie udało się wczytać zamówienia #{id}
+            Nie udało się wczytać zamówienia {id}
           </h3>
           <p className="text-xs sm:text-sm text-rose-800">
             {error ?? 'Zamówienie nie zostało znalezione.'}
@@ -239,7 +239,7 @@ export const OrderDetailsPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-3">
               <h2 className="text-xl font-bold text-slate-900">
-                Zamówienie #{zamowienie.id_zamowienia}
+                Zamówienie {zamowienie.id_zamowienia}
               </h2>
               <OrderStatusBadge status={zamowienie.status_zamowienia} />
             </div>

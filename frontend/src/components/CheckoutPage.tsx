@@ -238,11 +238,20 @@ export const CheckoutPage: React.FC = () => {
       0,
     );
     const orderNumbersLabel = checkoutResult.orders
-      .map((o) => `#${o.id_zamowienia}`)
+      .map((o) => `${o.id_zamowienia}`)
       .join(', ');
     const detailsPath = isSplit
       ? '/zamowienia'
       : `/zamowienia/${primaryOrder.id_zamowienia}`;
+    const canPayOnlineNow = checkoutResult.paymentStatus === 'OCZEKUJACA';
+
+    const handleReopenPaymentModal = () => {
+      if (metodaPlatnosci === 'PRZY_ODBIORZE') {
+        setMetodaPlatnosci('BLIK');
+      }
+      setPaymentModalError(null);
+      setPaymentModalOpen(true);
+    };
 
     return (
       <>
@@ -439,42 +448,49 @@ export const CheckoutPage: React.FC = () => {
 
         {/* Ekran potwierdzenia zamówienia */}
         <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/80 p-8 text-center space-y-6">
-          <div className="w-14 h-14 mx-auto rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-600 flex items-center justify-center">
-            <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
-            </svg>
-          </div>
-
           <div className="space-y-1.5">
             <h2 className="text-2xl font-bold text-slate-900">
-              Dziękujemy za złożenie zamówienia!
+              Zamówienie zostało złożone
             </h2>
             <p className="text-sm text-slate-500">
-              {isSplit ? 'Numery Twoich zamówień:' : 'Numer Twojego zamówienia:'}{' '}
+              {isSplit ? 'Nr zamówień:' : 'Nr zamówienia:'}{' '}
               <span className="font-mono font-bold text-slate-900">
                 {orderNumbersLabel}
               </span>
             </p>
             {isSplit && (
               <p className="text-xs text-slate-500">
-                Zamówienie #{checkoutResult.orders[0].id_zamowienia} obejmuje leki na receptę (odbiór w aptece), a #{checkoutResult.orders[1].id_zamowienia} produkty bez recepty.
+                Zamówienie {checkoutResult.orders[0].id_zamowienia} obejmuje leki na receptę (odbiór w aptece), a zamówienie {checkoutResult.orders[1].id_zamowienia} produkty bez recepty.
               </p>
             )}
           </div>
 
           {/* Oba statusy wyraźnie obok siebie */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Status płatności
               </p>
-              <PlatnoscStatusBadge status={checkoutResult.paymentStatus} />
+              <div>
+                <PlatnoscStatusBadge status={checkoutResult.paymentStatus} />
+              </div>
+              {canPayOnlineNow && (
+                <button
+                  type="button"
+                  onClick={handleReopenPaymentModal}
+                  className="w-full mt-1 inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all"
+                >
+                  Zapłać teraz
+                </button>
+              )}
             </div>
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1.5">
+            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Status realizacji
               </p>
-              <OrderStatusBadge status={primaryOrder.status_zamowienia} />
+              <div>
+                <OrderStatusBadge status={primaryOrder.status_zamowienia} />
+              </div>
             </div>
           </div>
 

@@ -30,7 +30,7 @@ export const Breadcrumbs: React.FC = () => {
     } else {
       crumbs.push({ label: 'Moje zamówienia', to: '/zamowienia' });
     }
-    crumbs.push({ label: `Szczegóły zamówienia #${id}` });
+    crumbs.push({ label: `Szczegóły zamówienia ${id}` });
   } else if (/^\/produkty\/\d+$/.test(pathname)) {
     crumbs.push({ label: 'Szczegóły produktu' });
   } else if (pathname === '/login') {

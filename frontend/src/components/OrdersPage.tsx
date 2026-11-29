@@ -190,7 +190,7 @@ export const OrdersPage: React.FC = () => {
                     className="hover:bg-slate-50/80 transition-colors cursor-pointer"
                   >
                     <td className="py-4 px-4 sm:px-6 font-mono font-semibold text-slate-900">
-                      #{zamowienie.id_zamowienia}
+                      Zamówienie {zamowienie.id_zamowienia}
                     </td>
                     <td className="py-4 px-4 sm:px-6 text-slate-600 whitespace-nowrap">
                       {formatDatePl(zamowienie.data_zamowienia)}
