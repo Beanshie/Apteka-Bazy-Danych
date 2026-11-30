@@ -11,6 +11,21 @@ const navLinkClass = ({ isActive }: { isActive: boolean }) =>
       : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
   }`;
 
+const employeeNavLinkClass = (isActive: boolean) =>
+  `flex items-center px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
+    isActive
+      ? 'bg-teal-50 text-teal-700 font-semibold'
+      : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+  }`;
+
+const EMPLOYEE_NAV_ITEMS = [
+  { to: '/panel/zamowienia', label: 'Panel zamówień' },
+  { to: '/panel/recepty', label: 'Recepty' },
+  { to: '/panel/produkty', label: 'Magazyn / Produkty' },
+  { to: '/panel/klienci', label: 'Klienci' },
+  { to: '/raporty', label: 'Raporty' },
+] as const;
+
 export const Layout = () => {
   const { count } = useCart();
   const { user, loading, isAuthenticated, isKlient, logout } = useAuth();
@@ -40,6 +55,132 @@ export const Layout = () => {
     setSidebarOpen(false);
     void logout();
   };
+
+  if (isEmployee && user) {
+    return (
+      <div className="bg-slate-50 min-h-screen text-slate-800 antialiased flex">
+        {/* Mobilny backdrop dla sidebara pracownika */}
+        <div
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
+          className={`fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] transition-opacity duration-200 lg:hidden ${
+            sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+          }`}
+        />
+
+        {/* Stały lewy sidebar na desktopie + wysuwany drawer na mobile */}
+        <aside
+          aria-label="Menu panelu pracownika"
+          className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-white border-r border-slate-200 shadow-xl lg:shadow-none flex flex-col transform transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:bottom-auto lg:left-auto lg:z-30 lg:h-screen lg:translate-x-0 ${
+            sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
+        >
+          <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+            <Link
+              to="/panel/zamowienia"
+              onClick={() => setSidebarOpen(false)}
+              className="flex items-center gap-2.5 min-w-0"
+            >
+              <div className="w-9 h-9 rounded-xl bg-teal-600 flex items-center justify-center text-white shadow-sm shadow-teal-600/20 shrink-0">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+                  />
+                </svg>
+              </div>
+              <span className="text-base font-bold text-slate-900 truncate whitespace-nowrap">
+                System Apteczny
+              </span>
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(false)}
+              aria-label="Zamknij menu"
+              className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+
+          <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+            {EMPLOYEE_NAV_ITEMS.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={() => setSidebarOpen(false)}
+                className={({ isActive }) =>
+                  employeeNavLinkClass(
+                    isActive ||
+                      (item.to === '/panel/zamowienia' &&
+                        /^\/zamowienia\/\d+$/.test(location.pathname)),
+                  )
+                }
+              >
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
+          </nav>
+        </aside>
+
+        {/* Prawa kolumna: minimalistyczny górny pasek + breadcrumbs + treść główna */}
+        <div className="flex-1 min-w-0 flex flex-col">
+          <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
+            <div className="h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3 min-w-0 lg:hidden">
+                <button
+                  type="button"
+                  onClick={() => setSidebarOpen((open) => !open)}
+                  aria-label={sidebarOpen ? 'Zamknij menu' : 'Otwórz menu'}
+                  aria-expanded={sidebarOpen}
+                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth="2"
+                      d="M4 6h16M4 12h16M4 18h16"
+                    />
+                  </svg>
+                </button>
+                <Link
+                  to="/panel/zamowienia"
+                  className="text-base font-bold text-slate-900 truncate whitespace-nowrap"
+                >
+                  System Apteczny
+                </Link>
+              </div>
+
+              <div className="flex items-center gap-3 ml-auto shrink-0 whitespace-nowrap">
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-rose-600 transition-colors"
+                >
+                  Wyloguj
+                </button>
+                <span className="text-sm font-semibold text-slate-900 pl-1">
+                  {user.imie} {user.nazwisko}
+                </span>
+              </div>
+            </div>
+          </header>
+
+          <Breadcrumbs />
+
+          <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <Outlet />
+          </main>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-slate-50 min-h-screen text-slate-800 antialiased">
@@ -260,49 +401,6 @@ export const Layout = () => {
               </>
             )}
           </div>
-
-          {isEmployee && (
-            <div className="space-y-1">
-              <p className="px-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Panel pracownika
-              </p>
-              <NavLink
-                to="/panel/zamowienia"
-                className={navLinkClass}
-                onClick={() => setSidebarOpen(false)}
-              >
-                <span>Panel zamówień</span>
-              </NavLink>
-              <NavLink
-                to="/panel/recepty"
-                className={navLinkClass}
-                onClick={() => setSidebarOpen(false)}
-              >
-                <span>Recepty</span>
-              </NavLink>
-              <NavLink
-                to="/panel/produkty"
-                className={navLinkClass}
-                onClick={() => setSidebarOpen(false)}
-              >
-                <span>Magazyn / Produkty</span>
-              </NavLink>
-              <NavLink
-                to="/panel/klienci"
-                className={navLinkClass}
-                onClick={() => setSidebarOpen(false)}
-              >
-                <span>Klienci</span>
-              </NavLink>
-              <NavLink
-                to="/raporty"
-                className={navLinkClass}
-                onClick={() => setSidebarOpen(false)}
-              >
-                <span>Raporty</span>
-              </NavLink>
-            </div>
-          )}
         </nav>
 
         {isAuthenticated && user && (
