@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { klienciService } from '../services/klienciService';
 import { adresyService } from '../services/adresyService';
@@ -9,28 +9,64 @@ import type { AdresKlienta } from '../types/adres_klienta';
 import type { Recepta } from '../types/recepta';
 import type { Zamowienie } from '../types/zamowienie';
 import { OrderStatusBadge, ReceptaStatusBadge } from './Badges';
-import { formatDatePl, zl } from '../utils/format';
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from '@/components/ui/sheet';
+import { formatDateShortPl, zl } from '../utils/format';
+
+const formatOrderCount = (count: number): string => {
+  if (count === 0) return 'Brak';
+  if (count === 1) return '1 zamówienie';
+  const mod10 = count % 10;
+  const mod100 = count % 100;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    return `${count} zamówienia`;
+  }
+  return `${count} zamówień`;
+};
 
 export const EmployeeClientsPage: React.FC = () => {
   const [klienci, setKlienci] = useState<Klient[]>([]);
+  const [ordersCountMap, setOrdersCountMap] = useState<Record<number, number>>(
+    {},
+  );
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
 
-  // Wybrany klient i jego powiązane dane
+  // Szuflada szczegółów wybranego klienta
   const [selectedKlient, setSelectedKlient] = useState<Klient | null>(null);
   const [loadingDetails, setLoadingDetails] = useState(false);
-  const [detailsError, setDetailsError] = useState<string | null>(null);
   const [adresy, setAdresy] = useState<AdresKlienta[]>([]);
   const [recepty, setRecepty] = useState<Recepta[]>([]);
   const [zamowienia, setZamowienia] = useState<Zamowienie[]>([]);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [addressesError, setAddressesError] = useState<string | null>(null);
+  const [prescriptionsError, setPrescriptionsError] = useState<string | null>(
+    null,
+  );
+
+  const requestIdRef = useRef(0);
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await klienciService.getAll();
-      setKlienci(data);
+      const [clientsData, allOrdersData] = await Promise.all([
+        klienciService.getAll(),
+        zamowieniaService.getAll().catch(() => [] as Zamowienie[]),
+      ]);
+      setKlienci(clientsData);
+
+      const counts: Record<number, number> = {};
+      for (const order of allOrdersData) {
+        counts[order.id_klienta] = (counts[order.id_klienta] ?? 0) + 1;
+      }
+      setOrdersCountMap(counts);
     } catch (err) {
       console.error(err);
       setError('Nie udało się pobrać listy klientów.');
@@ -43,39 +79,63 @@ export const EmployeeClientsPage: React.FC = () => {
     load();
   }, [load]);
 
-  const handleSelectKlient = async (klient: Klient) => {
-    if (selectedKlient?.id_klienta === klient.id_klienta) {
-      setSelectedKlient(null);
-      return;
-    }
-
+  const openClientSheet = async (klient: Klient) => {
+    const reqId = ++requestIdRef.current;
     setSelectedKlient(klient);
     setLoadingDetails(true);
-    setDetailsError(null);
-    try {
-      const [adresyData, receptyData, zamowieniaData] = await Promise.all([
+    setOrdersError(null);
+    setAddressesError(null);
+    setPrescriptionsError(null);
+    setZamowienia([]);
+    setAdresy([]);
+    setRecepty([]);
+
+    const [ordersRes, addressesRes, prescriptionsRes] =
+      await Promise.allSettled([
+        zamowieniaService.getByKlientId(klient.id_klienta),
         adresyService.getAll({ id_klienta: klient.id_klienta }),
         receptyService.getAll({ id_klienta: klient.id_klienta }),
-        zamowieniaService.getByKlientId(klient.id_klienta),
       ]);
-      setAdresy(adresyData);
-      setRecepty(receptyData);
-      setZamowienia(
-        [...zamowieniaData].sort(
-          (a, b) =>
-            new Date(b.data_zamowienia).getTime() -
-            new Date(a.data_zamowienia).getTime(),
-        ),
-      );
-    } catch (err) {
-      console.error(err);
-      setDetailsError('Nie udało się pobrać szczegółów wybranego klienta.');
-      setAdresy([]);
-      setRecepty([]);
-      setZamowienia([]);
-    } finally {
-      setLoadingDetails(false);
+
+    if (requestIdRef.current !== reqId) return;
+
+    if (ordersRes.status === 'fulfilled') {
+      const sortedOrders = [...ordersRes.value].sort((a, b) => {
+        const diff =
+          new Date(b.data_zamowienia).getTime() -
+          new Date(a.data_zamowienia).getTime();
+        if (!Number.isNaN(diff) && diff !== 0) return diff;
+        return b.id_zamowienia - a.id_zamowienia;
+      });
+      setZamowienia(sortedOrders);
+    } else {
+      console.warn('Nie udało się pobrać zamówień klienta:', ordersRes.reason);
+      setOrdersError('Nie udało się pobrać zamówień klienta.');
     }
+
+    if (addressesRes.status === 'fulfilled') {
+      setAdresy(addressesRes.value);
+    } else {
+      console.warn('Nie udało się pobrać adresów klienta:', addressesRes.reason);
+      setAddressesError('Nie udało się pobrać zapisanych adresów.');
+    }
+
+    if (prescriptionsRes.status === 'fulfilled') {
+      setRecepty(prescriptionsRes.value);
+    } else {
+      console.warn(
+        'Nie udało się pobrać e-recept klienta:',
+        prescriptionsRes.reason,
+      );
+      setPrescriptionsError('Nie udało się pobrać listy e-recept.');
+    }
+
+    setLoadingDetails(false);
+  };
+
+  const closeClientSheet = () => {
+    requestIdRef.current += 1;
+    setSelectedKlient(null);
   };
 
   const filtered = useMemo(() => {
@@ -93,24 +153,161 @@ export const EmployeeClientsPage: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
-        <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Baza klientów</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Podgląd kont klientów, ich adresów, e-recept i historii zamówień
-            </p>
-          </div>
+      {/* Szuflada z profilem wybranego klienta */}
+      <Sheet
+        open={selectedKlient !== null}
+        onOpenChange={(open) => {
+          if (!open) closeClientSheet();
+        }}
+      >
+        <SheetContent
+          side="right"
+          className="data-[side=right]:w-full data-[side=right]:sm:max-w-xl overflow-y-auto p-0 gap-0"
+        >
+          {selectedKlient && (
+            <>
+              <SheetHeader className="p-6 pb-4 pr-12 border-b border-slate-200 bg-slate-50/70">
+                <SheetTitle className="text-lg font-bold text-slate-900">
+                  {selectedKlient.imie} {selectedKlient.nazwisko}
+                </SheetTitle>
+                <SheetDescription className="text-xs text-slate-600 space-y-0.5">
+                  <span className="block">{selectedKlient.email}</span>
+                  {selectedKlient.telefon && (
+                    <span className="block">tel. {selectedKlient.telefon}</span>
+                  )}
+                </SheetDescription>
+              </SheetHeader>
 
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-medium text-sm rounded-xl transition-all"
-          >
-            Odśwież
-          </button>
-        </div>
+              <div className="p-6 space-y-6">
+                {loadingDetails ? (
+                  <div className="py-16 flex flex-col items-center justify-center gap-3">
+                    <div className="w-7 h-7 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
+                    <span className="text-sm text-slate-600">
+                      Pobieranie danych klienta...
+                    </span>
+                  </div>
+                ) : (
+                  <>
+                    {/* Sekcja: Zamówienia */}
+                    <section className="space-y-3">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Zamówienia ({zamowienia.length})
+                      </h3>
+                      {ordersError ? (
+                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                          {ordersError}
+                        </div>
+                      ) : zamowienia.length === 0 ? (
+                        <p className="text-xs text-slate-400">Brak zamówień</p>
+                      ) : (
+                        <ul className="space-y-2">
+                          {zamowienia.map((z) => (
+                            <li
+                              key={z.id_zamowienia}
+                              className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <Link
+                                  to={`/zamowienia/${z.id_zamowienia}`}
+                                  onClick={closeClientSheet}
+                                  className="font-mono font-bold text-teal-700 hover:underline"
+                                >
+                                  Zamówienie #{z.id_zamowienia} →
+                                </Link>
+                                <span className="font-semibold text-slate-900 whitespace-nowrap">
+                                  {zl(Number(z.suma_calkowita))}
+                                </span>
+                              </div>
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-slate-500">
+                                  {formatDateShortPl(z.data_zamowienia)}
+                                </span>
+                                <OrderStatusBadge status={z.status_zamowienia} />
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+
+                    {/* Sekcja: Zapisane adresy */}
+                    <section className="space-y-3 pt-4 border-t border-slate-100">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Zapisane adresy ({adresy.length})
+                      </h3>
+                      {addressesError ? (
+                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                          {addressesError}
+                        </div>
+                      ) : adresy.length === 0 ? (
+                        <p className="text-xs text-slate-400">
+                          Brak zapisanych adresów
+                        </p>
+                      ) : (
+                        <ul className="space-y-2">
+                          {adresy.map((a) => (
+                            <li
+                              key={a.id_adresu}
+                              className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs space-y-0.5"
+                            >
+                              <p className="font-semibold text-slate-800">
+                                ul. {a.ulica} {a.numer_domu}
+                                {a.numer_mieszkania
+                                  ? `/${a.numer_mieszkania}`
+                                  : ''}
+                              </p>
+                              <p className="text-slate-500">
+                                {a.kod_pocztowy} {a.miasto}
+                              </p>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+
+                    {/* Sekcja: E-recepty */}
+                    <section className="space-y-3 pt-4 border-t border-slate-100">
+                      <h3 className="text-sm font-bold text-slate-900">
+                        E-recepty ({recepty.length})
+                      </h3>
+                      {prescriptionsError ? (
+                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                          {prescriptionsError}
+                        </div>
+                      ) : recepty.length === 0 ? (
+                        <p className="text-xs text-slate-400">Brak recept</p>
+                      ) : (
+                        <ul className="space-y-2">
+                          {recepty.map((r) => (
+                            <li
+                              key={r.id_recepty}
+                              className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs flex items-center justify-between gap-3"
+                            >
+                              <div className="space-y-0.5">
+                                <p className="font-mono font-semibold text-slate-800">
+                                  Kod: {r.kod_recepty}
+                                </p>
+                                <p className="font-mono text-slate-500">
+                                  PESEL: {r.pesel_pacjenta}
+                                </p>
+                              </div>
+                              <ReceptaStatusBadge status={r.status_recepty} />
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </section>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </SheetContent>
+      </Sheet>
+
+      {/* Nagłówek i wyszukiwarka */}
+      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
+        <h2 className="text-xl font-bold text-slate-900">Klienci</h2>
 
         <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
           <input
@@ -144,7 +341,9 @@ export const EmployeeClientsPage: React.FC = () => {
           {loading && (
             <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
               <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-medium text-slate-600">Ładowanie klientów...</p>
+              <p className="text-sm font-medium text-slate-600">
+                Ładowanie klientów...
+              </p>
             </div>
           )}
 
@@ -156,46 +355,62 @@ export const EmployeeClientsPage: React.FC = () => {
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  <th className="py-3.5 px-4">ID</th>
-                  <th className="py-3.5 px-4">Imię i nazwisko</th>
-                  <th className="py-3.5 px-4">E-mail</th>
-                  <th className="py-3.5 px-4">Telefon</th>
-                  <th className="py-3.5 px-4">Rejestracja</th>
-                  <th className="py-3.5 px-4 text-right">Akcje</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">ID</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">
+                    Imię i nazwisko
+                  </th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">E-mail</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">Telefon</th>
+                  <th className="py-3.5 px-4 whitespace-nowrap">
+                    Liczba zamówień
+                  </th>
+                  <th className="py-3.5 px-4 text-right whitespace-nowrap">
+                    Akcje
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filtered.map((klient) => {
-                  const isSelected = selectedKlient?.id_klienta === klient.id_klienta;
+                  const ordersCount = ordersCountMap[klient.id_klienta] ?? 0;
                   return (
                     <tr
                       key={klient.id_klienta}
-                      className={isSelected ? 'bg-teal-50/50' : 'hover:bg-slate-50/60'}
+                      onClick={() => openClientSheet(klient)}
+                      className="hover:bg-slate-50/80 transition-colors cursor-pointer"
                     >
-                      <td className="py-3.5 px-4 font-mono text-xs text-slate-500">
+                      <td className="py-3.5 px-4 font-mono text-xs text-slate-500 whitespace-nowrap">
                         #{klient.id_klienta}
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-900">
+                      <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
                         {klient.imie} {klient.nazwisko}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600">{klient.email}</td>
-                      <td className="py-3.5 px-4 text-slate-600">
-                        {klient.telefon ?? <span className="text-slate-400">—</span>}
+                      <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
+                        {klient.email}
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-500 whitespace-nowrap">
-                        {formatDatePl(klient.data_rejestracji)}
+                      <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
+                        {klient.telefon ?? (
+                          <span className="text-slate-400">—</span>
+                        )}
                       </td>
-                      <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        {ordersCount > 0 ? (
+                          <span className="font-medium text-slate-800">
+                            {formatOrderCount(ordersCount)}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Brak</span>
+                        )}
+                      </td>
+                      <td
+                        className="py-3.5 px-4 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <button
                           type="button"
-                          onClick={() => handleSelectKlient(klient)}
-                          className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all ${
-                            isSelected
-                              ? 'border-teal-600 bg-teal-600 text-white'
-                              : 'border-slate-200 text-teal-700 hover:bg-teal-50 hover:border-teal-200'
-                          }`}
+                          onClick={() => openClientSheet(klient)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-teal-700 hover:bg-teal-50 hover:border-teal-200 transition-all"
                         >
-                          {isSelected ? 'Ukryj szczegóły' : 'Szczegóły'}
+                          Szczegóły →
                         </button>
                       </td>
                     </tr>
@@ -212,141 +427,6 @@ export const EmployeeClientsPage: React.FC = () => {
           </span>
         </div>
       </div>
-
-      {/* Panel szczegółów wybranego klienta */}
-      {selectedKlient && (
-        <div className="bg-white rounded-2xl shadow-sm border border-teal-200 p-6 space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">
-                Klient #{selectedKlient.id_klienta}: {selectedKlient.imie}{' '}
-                {selectedKlient.nazwisko}
-              </h3>
-              <p className="text-xs text-slate-500">
-                {selectedKlient.email}
-                {selectedKlient.telefon ? ` • tel. ${selectedKlient.telefon}` : ''}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedKlient(null)}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
-            >
-              Zamknij panel ✕
-            </button>
-          </div>
-
-          {detailsError && (
-            <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
-              {detailsError}
-            </div>
-          )}
-
-          {loadingDetails ? (
-            <div className="py-10 flex items-center justify-center gap-3">
-              <div className="w-6 h-6 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
-              <span className="text-sm text-slate-600">
-                Pobieranie adresów, recept i zamówień...
-              </span>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              {/* Adresy */}
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-slate-900">
-                  Zapisane adresy ({adresy.length})
-                </h4>
-                {adresy.length === 0 ? (
-                  <p className="text-xs text-slate-400">Brak zapisanych adresów.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {adresy.map((a) => (
-                      <li
-                        key={a.id_adresu}
-                        className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs space-y-0.5"
-                      >
-                        <p className="font-semibold text-slate-800">
-                          ul. {a.ulica} {a.numer_domu}
-                          {a.numer_mieszkania ? `/${a.numer_mieszkania}` : ''}
-                        </p>
-                        <p className="text-slate-500">
-                          {a.kod_pocztowy} {a.miasto}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              {/* Recepty */}
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-slate-900">
-                  Recepty ({recepty.length})
-                </h4>
-                {recepty.length === 0 ? (
-                  <p className="text-xs text-slate-400">Brak recept.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {recepty.map((r) => (
-                      <li
-                        key={r.id_recepty}
-                        className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs flex items-center justify-between gap-2"
-                      >
-                        <div>
-                          <p className="font-mono font-semibold text-slate-800">
-                            Kod: {r.kod_recepty}
-                          </p>
-                          <p className="font-mono text-slate-500">
-                            PESEL: {r.pesel_pacjenta}
-                          </p>
-                        </div>
-                        <ReceptaStatusBadge status={r.status_recepty} />
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-
-              {/* Zamówienia */}
-              <div className="space-y-3">
-                <h4 className="text-sm font-bold text-slate-900">
-                  Zamówienia ({zamowienia.length})
-                </h4>
-                {zamowienia.length === 0 ? (
-                  <p className="text-xs text-slate-400">Brak zamówień.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {zamowienia.map((z) => (
-                      <li
-                        key={z.id_zamowienia}
-                        className="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs space-y-1.5"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <Link
-                            to={`/zamowienia/${z.id_zamowienia}`}
-                            className="font-mono font-bold text-teal-700 hover:underline"
-                          >
-                            Zamówienie #{z.id_zamowienia} →
-                          </Link>
-                          <span className="font-semibold text-slate-900">
-                            {zl(z.suma_calkowita)}
-                          </span>
-                        </div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-500">
-                            {formatDatePl(z.data_zamowienia)}
-                          </span>
-                          <OrderStatusBadge status={z.status_zamowienia} />
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
     </div>
   );
 };
