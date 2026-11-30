@@ -49,46 +49,54 @@ export const StockBadge = ({
 
 const ORDER_STATUS_CONFIG: Record<
   StatusZamowienia,
-  { style: string; dot: string; label: string }
+  { style: string; dot: string; label: string; compactLabel: string }
 > = {
   NOWE: {
     style: 'bg-sky-50 text-sky-700 border-sky-200',
     dot: 'bg-sky-500',
     label: 'Przyjęte do realizacji',
+    compactLabel: 'Przyjęte',
   },
   OPLACONE: {
     style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dot: 'bg-emerald-500',
     label: 'Opłacone — w przygotowaniu',
+    compactLabel: 'Opłacone',
   },
   W_REALIZACJI: {
     style: 'bg-amber-50 text-amber-700 border-amber-200',
     dot: 'bg-amber-500',
     label: 'W trakcie realizacji',
+    compactLabel: 'W realizacji',
   },
   WYSLANE: {
     style: 'bg-amber-50 text-amber-700 border-amber-200',
     dot: 'bg-amber-500',
     label: 'W dostawie',
+    compactLabel: 'W dostawie',
   },
   ZREALIZOWANE: {
     style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dot: 'bg-emerald-500',
     label: 'Zrealizowane',
+    compactLabel: 'Zrealizowane',
   },
   ANULOWANE: {
     style: 'bg-rose-50 text-rose-700 border-rose-200',
     dot: 'bg-rose-500',
     label: 'Anulowane',
+    compactLabel: 'Anulowane',
   },
 };
 
 export const OrderStatusBadge = ({
   status,
   isPaid,
+  compact = false,
 }: {
   status: StatusZamowienia;
   isPaid?: boolean;
+  compact?: boolean;
 }) => {
   const cfg =
     status === 'NOWE' && isPaid === false
@@ -96,17 +104,21 @@ export const OrderStatusBadge = ({
           style: 'bg-amber-50 text-amber-700 border-amber-200',
           dot: 'bg-amber-500',
           label: 'Oczekuje na płatność',
+          compactLabel: 'Oczekuje',
         }
       : ORDER_STATUS_CONFIG[status] ?? {
           style: 'bg-slate-100 text-slate-600 border-slate-200',
           dot: 'bg-slate-400',
           label: status,
+          compactLabel: status,
         };
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${cfg.style}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
-      {cfg.label}
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${cfg.style}`}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} />
+      {compact ? cfg.compactLabel : cfg.label}
     </span>
   );
 };
@@ -154,41 +166,54 @@ export const ReceptaStatusBadge = ({ status }: { status: StatusRecepty }) => {
 
 const PLATNOSC_STATUS_CONFIG: Record<
   StatusPlatnosci,
-  { style: string; dot: string; label: string }
+  { style: string; dot: string; label: string; compactLabel: string }
 > = {
   OCZEKUJACA: {
     style: 'bg-amber-50 text-amber-700 border-amber-200',
     dot: 'bg-amber-500',
     label: 'Oczekuje na płatność',
+    compactLabel: 'Oczekuje',
   },
   OPLACONA: {
     style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dot: 'bg-emerald-500',
     label: 'Opłacone',
+    compactLabel: 'Opłacone',
   },
   NIEUDANA: {
     style: 'bg-rose-50 text-rose-700 border-rose-200',
     dot: 'bg-rose-500',
     label: 'Nieopłacone / Odrzucone',
+    compactLabel: 'Nieopłacone',
   },
   ZWROCONA: {
     style: 'bg-slate-100 text-slate-700 border-slate-300',
     dot: 'bg-slate-500',
     label: 'Zwrócone',
+    compactLabel: 'Zwrócone',
   },
 };
 
-export const PlatnoscStatusBadge = ({ status }: { status: StatusPlatnosci }) => {
+export const PlatnoscStatusBadge = ({
+  status,
+  compact = false,
+}: {
+  status: StatusPlatnosci;
+  compact?: boolean;
+}) => {
   const cfg = PLATNOSC_STATUS_CONFIG[status] ?? {
     style: 'bg-slate-100 text-slate-600 border-slate-200',
     dot: 'bg-slate-400',
     label: status,
+    compactLabel: status,
   };
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${cfg.style}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
-      {cfg.label}
+    <span
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${cfg.style}`}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} />
+      {compact ? cfg.compactLabel : cfg.label}
     </span>
   );
 };

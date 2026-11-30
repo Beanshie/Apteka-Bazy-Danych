@@ -13,9 +13,17 @@ export const Breadcrumbs: React.FC = () => {
   if (pathname === '/') return null;
 
   const isEmployee = user?.typ_konta === 'PRACOWNIK';
-  const crumbs: Crumb[] = [{ label: 'Strona główna', to: '/' }];
+  const isEmployeeOrderDetails = isEmployee && /^\/zamowienia\/\d+$/.test(pathname);
+  const crumbs: Crumb[] = isEmployeeOrderDetails
+    ? [
+        { label: 'Panel zamówień', to: '/panel/zamowienia' },
+        { label: 'Szczegóły zamówienia' },
+      ]
+    : [{ label: 'Strona główna', to: '/' }];
 
-  if (pathname === '/koszyk') {
+  if (isEmployeeOrderDetails) {
+    // Ścieżka pracownika ustawiona powyżej: Panel zamówień / Szczegóły zamówienia
+  } else if (pathname === '/koszyk') {
     crumbs.push({ label: 'Koszyk' });
   } else if (pathname === '/zamowienie/nowe' || pathname === '/checkout') {
     crumbs.push({ label: 'Koszyk', to: '/koszyk' });
@@ -23,12 +31,7 @@ export const Breadcrumbs: React.FC = () => {
   } else if (pathname === '/zamowienia') {
     crumbs.push({ label: 'Moje zamówienia' });
   } else if (/^\/zamowienia\/\d+$/.test(pathname)) {
-    if (isEmployee) {
-      crumbs.push({ label: 'Panel pracownika' });
-      crumbs.push({ label: 'Zamówienia', to: '/panel/zamowienia' });
-    } else {
-      crumbs.push({ label: 'Moje zamówienia', to: '/zamowienia' });
-    }
+    crumbs.push({ label: 'Moje zamówienia', to: '/zamowienia' });
     crumbs.push({ label: 'Szczegóły zamówienia' });
   } else if (/^\/produkty\/\d+$/.test(pathname)) {
     crumbs.push({ label: 'Szczegóły produktu' });
