@@ -19,29 +19,27 @@ import type { Recepta } from '../types/recepta';
 import type { Platnosc, StatusPlatnosci } from '../types/platnosc';
 import type { Klient } from '../types/klient';
 import {
+  ORDER_MANAGEMENT_STATUS_OPTIONS,
+  ORDER_STATUS_LABELS,
   OrderStatusBadge,
+  PAYMENT_STATUS_OPTIONS,
   PlatnoscStatusBadge,
   ReceptaStatusBadge,
   RxBadge,
+  resolveEffectivePaymentStatus,
 } from './Badges';
 import { PaymentModal, normalizeOnlinePaymentMethod } from './PaymentModal';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { formatDatePl, formatPaymentMethod, zl } from '../utils/format';
-
-const ORDER_STATUS_OPTIONS: { value: StatusZamowienia; label: string }[] = [
-  { value: 'NOWE', label: 'Przyjęte' },
-  { value: 'OPLACONE', label: 'Opłacone' },
-  { value: 'W_REALIZACJI', label: 'W realizacji' },
-  { value: 'WYSLANE', label: 'W dostawie' },
-  { value: 'ZREALIZOWANE', label: 'Zrealizowane' },
-  { value: 'ANULOWANE', label: 'Anulowane' },
-];
-
-const PAYMENT_STATUS_OPTIONS: { value: StatusPlatnosci; label: string }[] = [
-  { value: 'OCZEKUJACA', label: 'Oczekuje' },
-  { value: 'OPLACONA', label: 'Opłacone' },
-  { value: 'NIEUDANA', label: 'Nieopłacone / Odrzucone' },
-  { value: 'ZWROCONA', label: 'Zwrócone' },
-];
 
 export const OrderDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -56,13 +54,15 @@ export const OrderDetailsPage: React.FC = () => {
   const [platnosc, setPlatnosc] = useState<Platnosc | null>(null);
   const [klient, setKlient] = useState<Klient | null>(null);
 
-  const [draftOrderStatus, setDraftOrderStatus] = useState<StatusZamowienia>('NOWE');
+  const [draftOrderStatus, setDraftOrderStatus] =
+    useState<StatusZamowienia>('NOWE');
   const [draftPaymentStatus, setDraftPaymentStatus] =
     useState<StatusPlatnosci>('OCZEKUJACA');
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -126,7 +126,9 @@ export const OrderDetailsPage: React.FC = () => {
         new Set(
           pozycjeData
             .map((poz) => poz.id_recepty)
-            .filter((rxId): rxId is number => rxId !== null && rxId !== undefined),
+            .filter(
+              (rxId): rxId is number => rxId !== null && rxId !== undefined,
+            ),
         ),
       );
 
@@ -191,7 +193,9 @@ export const OrderDetailsPage: React.FC = () => {
     return (
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-20 flex flex-col items-center justify-center gap-3">
         <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm font-medium text-slate-600">Sprawdzanie sesji...</p>
+        <p className="text-sm font-medium text-slate-600">
+          Sprawdzanie sesji...
+        </p>
       </div>
     );
   }
@@ -216,19 +220,15 @@ export const OrderDetailsPage: React.FC = () => {
     }
   };
 
-  const handleEmployeeCancelOrder = async () => {
+  const handleEmployeeConfirmCancel = async () => {
     if (
       !zamowienie ||
       zamowienie.status_zamowienia === 'ANULOWANE' ||
       zamowienie.status_zamowienia === 'ZREALIZOWANE'
     ) {
+      setCancelDialogOpen(false);
       return;
     }
-
-    const confirmed = window.confirm(
-      `Czy na pewno chcesz anulować zamówienie nr ${zamowienie.id_zamowienia}?`,
-    );
-    if (!confirmed) return;
 
     setCancelling(true);
     setActionError(null);
@@ -237,13 +237,39 @@ export const OrderDetailsPage: React.FC = () => {
       const updated = await zamowieniaService.cancel(zamowienie.id_zamowienia);
       setZamowienie(updated);
       setDraftOrderStatus(updated.status_zamowienia);
+
+      if (platnosc && platnosc.status_platnosci === 'OCZEKUJACA') {
+        try {
+          const updatedPayment = await platnosciService.update(
+            platnosc.id_platnosci,
+            {
+              id_zamowienia: platnosc.id_zamowienia,
+              metoda_platnosci: platnosc.metoda_platnosci,
+              status_platnosci: 'NIEUDANA',
+              data_platnosci: platnosc.data_platnosci,
+            },
+          );
+          setPlatnosc(updatedPayment);
+          setDraftPaymentStatus(updatedPayment.status_platnosci);
+        } catch (paymentErr) {
+          console.warn(
+            'Nie udało się zaktualizować oczekującej płatności po anulowaniu zamówienia:',
+            paymentErr,
+          );
+        }
+      }
+
+      setCancelDialogOpen(false);
       setSaveSuccess('Zamówienie zostało anulowane.');
     } catch (err) {
       console.error(err);
+      setCancelDialogOpen(false);
       if (axios.isAxiosError(err)) {
         const st = err.response?.status;
         if (st === 404) {
-          setActionError(`Nie znaleziono zamówienia nr ${zamowienie.id_zamowienia}.`);
+          setActionError(
+            `Nie znaleziono zamówienia nr ${zamowienie.id_zamowienia}.`,
+          );
         } else if (st === 409) {
           setActionError(
             `Konflikt podczas anulowania zamówienia nr ${zamowienie.id_zamowienia}.`,
@@ -262,7 +288,9 @@ export const OrderDetailsPage: React.FC = () => {
   const handleEmployeeSaveChanges = async () => {
     if (!zamowienie) return;
 
-    const orderChanged = draftOrderStatus !== zamowienie.status_zamowienia;
+    const orderChanged =
+      draftOrderStatus !== 'ANULOWANE' &&
+      draftOrderStatus !== zamowienie.status_zamowienia;
     const currentPaymentStatus: StatusPlatnosci =
       platnosc?.status_platnosci ?? 'OCZEKUJACA';
     const paymentChanged = draftPaymentStatus !== currentPaymentStatus;
@@ -323,7 +351,7 @@ export const OrderDetailsPage: React.FC = () => {
         const st = err.response?.status;
         if (st === 400) {
           setActionError(
-            `Nie udało się zapisać zmian (400): brak wystarczającego stanu magazynowego, nieważna recepta przy reaktywacji lub nieprawidłowe dane płatności.`,
+            'Nie udało się zapisać zmian (400): brak wystarczającego stanu magazynowego, nieważna recepta przy reaktywacji lub nieprawidłowe dane płatności.',
           );
         } else if (st === 404) {
           setActionError(
@@ -363,7 +391,10 @@ export const OrderDetailsPage: React.FC = () => {
           data_platnosci: paidAt,
         });
       } catch (updateErr) {
-        console.warn('Nie udało się zaktualizować statusu płatności w API:', updateErr);
+        console.warn(
+          'Nie udało się zaktualizować statusu płatności w API:',
+          updateErr,
+        );
       }
       setPlatnosc(updated);
       setDraftPaymentStatus(updated.status_platnosci);
@@ -448,10 +479,15 @@ export const OrderDetailsPage: React.FC = () => {
     zamowienie.status_zamowienia !== 'ANULOWANE' &&
     (platnosc === null || platnosc.status_platnosci === 'OCZEKUJACA');
 
+  const effectivePaymentStatus = resolveEffectivePaymentStatus(
+    zamowienie.status_zamowienia,
+    platnosc?.status_platnosci,
+  );
   const currentPaymentStatus: StatusPlatnosci =
     platnosc?.status_platnosci ?? 'OCZEKUJACA';
   const hasEmployeeChanges =
-    draftOrderStatus !== zamowienie.status_zamowienia ||
+    (draftOrderStatus !== 'ANULOWANE' &&
+      draftOrderStatus !== zamowienie.status_zamowienia) ||
     draftPaymentStatus !== currentPaymentStatus;
   const canEmployeeCancel =
     zamowienie.status_zamowienia !== 'ANULOWANE' &&
@@ -467,6 +503,30 @@ export const OrderDetailsPage: React.FC = () => {
           onSuccess={handlePaymentSuccess}
           onClose={() => setPaymentModalOpen(false)}
         />
+      )}
+
+      {isEmployee && (
+        <AlertDialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Anulowanie zamówienia</AlertDialogTitle>
+              <AlertDialogDescription>
+                Czy na pewno chcesz anulować zamówienie nr{' '}
+                {zamowienie.id_zamowienia}?
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={cancelling}>Wróć</AlertDialogCancel>
+              <AlertDialogAction
+                disabled={cancelling}
+                onClick={handleEmployeeConfirmCancel}
+                className="bg-rose-600 text-white hover:bg-rose-700"
+              >
+                {cancelling ? 'Anulowanie...' : 'Anuluj zamówienie'}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       )}
 
       {!isEmployee && (canPayOrder || zamowienie.status_zamowienia === 'NOWE') && (
@@ -568,7 +628,7 @@ export const OrderDetailsPage: React.FC = () => {
                   {formatPaymentMethod(platnosc.metoda_platnosci)}
                 </p>
                 <div>
-                  <PlatnoscStatusBadge status={platnosc.status_platnosci} />
+                  <PlatnoscStatusBadge status={effectivePaymentStatus} />
                 </div>
               </div>
             ) : (
@@ -576,11 +636,9 @@ export const OrderDetailsPage: React.FC = () => {
                 <p className="text-xs text-slate-500">
                   Brak zarejestrowanej płatności
                 </p>
-                {zamowienie.status_zamowienia !== 'ANULOWANE' && (
-                  <div>
-                    <PlatnoscStatusBadge status="OCZEKUJACA" />
-                  </div>
-                )}
+                <div>
+                  <PlatnoscStatusBadge status={effectivePaymentStatus} />
+                </div>
               </div>
             )}
           </div>
@@ -608,130 +666,6 @@ export const OrderDetailsPage: React.FC = () => {
           </div>
         </div>
       </div>
-
-      {/* Panel zarządzania zamówieniem — wyłącznie dla pracownika */}
-      {isEmployee && (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                Zarządzanie zamówieniem
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5">
-                Zmiana statusu realizacji oraz zatwierdzanie płatności
-              </p>
-            </div>
-          </div>
-
-          {saveSuccess && (
-            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-3 text-sm text-emerald-900 flex items-center justify-between gap-4">
-              <span>{saveSuccess}</span>
-              <button
-                type="button"
-                onClick={() => setSaveSuccess(null)}
-                className="text-xs font-semibold text-emerald-700 hover:underline whitespace-nowrap"
-              >
-                Zamknij
-              </button>
-            </div>
-          )}
-
-          {actionError && (
-            <div className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-3 text-sm text-rose-800 flex items-center justify-between gap-4">
-              <span>{actionError}</span>
-              <button
-                type="button"
-                onClick={() => setActionError(null)}
-                className="text-xs font-semibold text-rose-700 hover:underline whitespace-nowrap"
-              >
-                Zamknij
-              </button>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="employee-order-status"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
-              >
-                Status realizacji
-              </label>
-              <select
-                id="employee-order-status"
-                value={draftOrderStatus}
-                disabled={saving || cancelling}
-                onChange={(e) => {
-                  setDraftOrderStatus(e.target.value as StatusZamowienia);
-                  setSaveSuccess(null);
-                }}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 disabled:opacity-50"
-              >
-                {ORDER_STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <label
-                  htmlFor="employee-payment-status"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
-                >
-                  Status płatności
-                </label>
-                <span className="text-xs text-slate-500">
-                  Metoda:{' '}
-                  <strong className="font-semibold text-slate-700">
-                    {platnosc
-                      ? formatPaymentMethod(platnosc.metoda_platnosci)
-                      : 'Brak (domyślnie BLIK)'}
-                  </strong>
-                </span>
-              </div>
-              <select
-                id="employee-payment-status"
-                value={draftPaymentStatus}
-                disabled={saving || cancelling}
-                onChange={(e) => {
-                  setDraftPaymentStatus(e.target.value as StatusPlatnosci);
-                  setSaveSuccess(null);
-                }}
-                className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 disabled:opacity-50"
-              >
-                {PAYMENT_STATUS_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-slate-100">
-            <button
-              type="button"
-              disabled={!hasEmployeeChanges || saving || cancelling}
-              onClick={handleEmployeeSaveChanges}
-              className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-sm font-semibold shadow-sm shadow-teal-600/20 transition-all"
-            >
-              {saving ? 'Zapisywanie...' : 'Zapisz zmiany'}
-            </button>
-
-            <button
-              type="button"
-              disabled={!canEmployeeCancel || saving || cancelling}
-              onClick={handleEmployeeCancelOrder}
-              className="inline-flex items-center justify-center px-4 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-40 text-rose-700 text-sm font-semibold transition-all"
-            >
-              {cancelling ? 'Anulowanie...' : 'Anuluj zamówienie'}
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Tabela pozycji zamówienia */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
@@ -762,7 +696,10 @@ export const OrderDetailsPage: React.FC = () => {
                 const wartosc = pozycja.ilosc * pozycja.cena_jednostkowa;
 
                 return (
-                  <tr key={pozycja.id_szczegolu} className="hover:bg-slate-50/60">
+                  <tr
+                    key={pozycja.id_szczegolu}
+                    className="hover:bg-slate-50/60"
+                  >
                     <td className="py-4 px-4 sm:px-6">
                       <Link
                         to={`/produkty/${pozycja.id_produktu}`}
@@ -816,6 +753,128 @@ export const OrderDetailsPage: React.FC = () => {
           </table>
         </div>
       </div>
+
+      {/* Kompaktowy panel zarządzania zamówieniem — wyłącznie dla pracownika */}
+      {isEmployee && (
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-4">
+          <h3 className="text-base font-bold text-slate-900">
+            Zarządzanie zamówieniem
+          </h3>
+
+          {saveSuccess && (
+            <div className="bg-emerald-50 border border-emerald-200 rounded-xl px-4 py-2.5 text-sm text-emerald-900 flex items-center justify-between gap-4">
+              <span>{saveSuccess}</span>
+              <button
+                type="button"
+                onClick={() => setSaveSuccess(null)}
+                className="text-xs font-semibold text-emerald-700 hover:underline whitespace-nowrap"
+              >
+                Zamknij
+              </button>
+            </div>
+          )}
+
+          {actionError && (
+            <div className="bg-rose-50 border border-rose-200 rounded-xl px-4 py-2.5 text-sm text-rose-800 flex items-center justify-between gap-4">
+              <span>{actionError}</span>
+              <button
+                type="button"
+                onClick={() => setActionError(null)}
+                className="text-xs font-semibold text-rose-700 hover:underline whitespace-nowrap"
+              >
+                Zamknij
+              </button>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="employee-order-status"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
+              >
+                Status realizacji
+              </label>
+              <select
+                id="employee-order-status"
+                value={draftOrderStatus}
+                disabled={saving || cancelling}
+                onChange={(e) => {
+                  setDraftOrderStatus(e.target.value as StatusZamowienia);
+                  setSaveSuccess(null);
+                }}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 disabled:opacity-50"
+              >
+                {zamowienie.status_zamowienia === 'ANULOWANE' && (
+                  <option value="ANULOWANE" disabled>
+                    {ORDER_STATUS_LABELS.ANULOWANE}
+                  </option>
+                )}
+                {ORDER_MANAGEMENT_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="employee-payment-status"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500"
+                >
+                  Status płatności
+                </label>
+                <span className="text-xs text-slate-500">
+                  Metoda:{' '}
+                  <strong className="font-semibold text-slate-700">
+                    {platnosc
+                      ? formatPaymentMethod(platnosc.metoda_platnosci)
+                      : 'Brak (domyślnie BLIK)'}
+                  </strong>
+                </span>
+              </div>
+              <select
+                id="employee-payment-status"
+                value={draftPaymentStatus}
+                disabled={saving || cancelling}
+                onChange={(e) => {
+                  setDraftPaymentStatus(e.target.value as StatusPlatnosci);
+                  setSaveSuccess(null);
+                }}
+                className="w-full px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 disabled:opacity-50"
+              >
+                {PAYMENT_STATUS_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
+            <button
+              type="button"
+              disabled={!hasEmployeeChanges || saving || cancelling}
+              onClick={handleEmployeeSaveChanges}
+              className="inline-flex items-center justify-center px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-sm font-semibold shadow-sm shadow-teal-600/20 transition-all"
+            >
+              {saving ? 'Zapisywanie...' : 'Zapisz zmiany'}
+            </button>
+
+            <button
+              type="button"
+              disabled={!canEmployeeCancel || saving || cancelling}
+              onClick={() => setCancelDialogOpen(true)}
+              className="inline-flex items-center justify-center px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-40 text-rose-700 text-sm font-semibold transition-all"
+            >
+              {cancelling ? 'Anulowanie...' : 'Anuluj zamówienie'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
