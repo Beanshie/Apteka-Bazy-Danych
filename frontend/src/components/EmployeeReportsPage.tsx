@@ -18,7 +18,7 @@ import {
   ReceptaStatusBadge,
   StockBadge,
 } from './Badges';
-import { formatDatePl, zl } from '../utils/format';
+import { zl } from '../utils/format';
 
 const ORDER_STATUSES: StatusZamowienia[] = [
   'NOWE',
@@ -53,7 +53,6 @@ export const EmployeeReportsPage: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -81,7 +80,6 @@ export const EmployeeReportsPage: React.FC = () => {
       setRecepty(receptyData);
       setKategorie(kategorieData);
       setPlatnosci(platnosciData);
-      setUpdatedAt(new Date().toISOString());
     } catch (err) {
       console.error(err);
       setError('Nie udało się wygenerować raportu. Sprawdź połączenie z API.');
@@ -218,23 +216,8 @@ export const EmployeeReportsPage: React.FC = () => {
   return (
     <div className="space-y-6">
       {/* Nagłówek */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Raporty analityczne</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Zestawienie sprzedaży, magazynu, klientów i recept
-            {updatedAt ? ` • zaktualizowano: ${formatDatePl(updatedAt, 'short')}` : ''}
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-medium text-sm rounded-xl transition-all"
-        >
-          {loading ? 'Odświeżanie...' : 'Odśwież raport'}
-        </button>
+      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
+        <h2 className="text-xl font-bold text-slate-900">Raporty</h2>
       </div>
 
       {error && (

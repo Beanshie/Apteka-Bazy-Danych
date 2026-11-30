@@ -236,23 +236,7 @@ export const EmployeeReceptyPage: React.FC = () => {
       </AlertDialog>
 
       <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
-        <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Panel recept</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Weryfikacja i zmiana statusów e-recept klientów
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={load}
-            disabled={loading}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-teal-600 hover:bg-teal-700 disabled:opacity-60 text-white font-medium text-sm rounded-xl transition-all"
-          >
-            Odśwież
-          </button>
-        </div>
+        <h2 className="text-xl font-bold text-slate-900">Recepty</h2>
 
         <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
           <input

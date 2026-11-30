@@ -524,12 +524,7 @@ export const EmployeeProductsPage: React.FC = () => {
       {/* Nagłówek i filtry */}
       <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
         <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-          <div>
-            <h2 className="text-xl font-bold text-slate-900">Produkty</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Dodawanie, edycja stanów magazynowych i usuwanie produktów
-            </p>
-          </div>
+          <h2 className="text-xl font-bold text-slate-900">Produkty</h2>
 
           <button
             type="button"

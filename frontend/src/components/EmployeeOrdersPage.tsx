@@ -134,7 +134,7 @@ export const EmployeeOrdersPage: React.FC = () => {
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
-        <h2 className="text-xl font-bold text-slate-900">Panel zamówień</h2>
+        <h2 className="text-xl font-bold text-slate-900">Zamówienia</h2>
 
         <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
           <input
