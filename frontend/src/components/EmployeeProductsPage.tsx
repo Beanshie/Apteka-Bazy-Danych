@@ -7,6 +7,16 @@ import type { Produkt } from '../types/produkt';
 import type { Kategoria } from '../types/kategoria';
 import type { Dostawca } from '../types/dostawca';
 import { RxBadge, StockBadge } from './Badges';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { zl } from '../utils/format';
 
 interface ProduktFormState {
@@ -35,6 +45,7 @@ export const EmployeeProductsPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Produkt | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -188,11 +199,9 @@ export const EmployeeProductsPage: React.FC = () => {
     }
   };
 
-  const handleDelete = async (produkt: Produkt) => {
-    const confirmed = window.confirm(
-      `Czy na pewno chcesz usunąć produkt „${produkt.nazwa_produktu}” (#${produkt.id_produktu})?`,
-    );
-    if (!confirmed) return;
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    const produkt = deleteTarget;
 
     setDeletingId(produkt.id_produktu);
     setError(null);
@@ -204,19 +213,23 @@ export const EmployeeProductsPage: React.FC = () => {
         closeForm();
       }
       setSuccessMsg(`Usunięto produkt #${produkt.id_produktu} (${produkt.nazwa_produktu}).`);
+      setDeleteTarget(null);
     } catch (err) {
+      setDeleteTarget(null);
       if (axios.isAxiosError(err)) {
         const st = err.response?.status;
-        if (st === 409) {
+        if (st === 409 || st === 500) {
           setError(
-            `Nie można usunąć produktu „${produkt.nazwa_produktu}” (#${produkt.id_produktu}) — jest powiązany z istniejącymi zamówieniami w bazie danych (błąd 409 Conflict).`,
+            'Nie można usunąć produktu, ponieważ znajduje się w historii zamówień. Ustaw jego stan na 0 szt.',
           );
         } else if (st === 404) {
           setError(`Produkt #${produkt.id_produktu} nie istnieje (404).`);
         } else if (st === 400) {
           setError(`Nieprawidłowe żądanie usunięcia produktu #${produkt.id_produktu} (400).`);
         } else {
-          setError(`Błąd serwera podczas usuwania produktu #${produkt.id_produktu}.`);
+          setError(
+            'Nie można usunąć produktu, ponieważ znajduje się w historii zamówień. Ustaw jego stan na 0 szt.',
+          );
         }
       } else {
         setError('Nie udało się usunąć produktu.');
@@ -250,8 +263,40 @@ export const EmployeeProductsPage: React.FC = () => {
     });
   }, [produkty, query, selectedKategoria, onlyLowStock]);
 
+  const deletingBusy = deleteTarget !== null && deletingId === deleteTarget.id_produktu;
+
   return (
     <div className="space-y-6">
+      <AlertDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open && !deletingBusy) {
+            setDeleteTarget(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Usunięcie produktu</AlertDialogTitle>
+            <AlertDialogDescription>
+              {deleteTarget
+                ? `Czy na pewno chcesz usunąć produkt „${deleteTarget.nazwa_produktu}” (#${deleteTarget.id_produktu})?`
+                : 'Czy na pewno chcesz usunąć ten produkt?'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deletingBusy}>Anuluj</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deletingBusy}
+              onClick={handleConfirmDelete}
+              className="bg-rose-600 text-white hover:bg-rose-700"
+            >
+              {deletingBusy ? 'Usuwanie...' : 'Usuń produkt'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {/* Nagłówek i filtry */}
       <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
         <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
@@ -554,10 +599,10 @@ export const EmployeeProductsPage: React.FC = () => {
                         {zl(produkt.cena)}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <StockBadge qty={produkt.stan_magazynowy ?? 0} showExactCount={true} />
+                        <StockBadge qty={produkt.stan_magazynowy ?? 0} compact />
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <RxBadge required={Boolean(produkt.wymaga_recepty)} />
+                        <RxBadge required={Boolean(produkt.wymaga_recepty)} compact />
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
@@ -571,7 +616,7 @@ export const EmployeeProductsPage: React.FC = () => {
                           <button
                             type="button"
                             disabled={isDeleting}
-                            onClick={() => handleDelete(produkt)}
+                            onClick={() => setDeleteTarget(produkt)}
                             className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-40 text-rose-700 text-xs font-semibold transition-all"
                           >
                             {isDeleting ? '...' : 'Usuń'}
