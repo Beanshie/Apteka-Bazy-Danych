@@ -17,6 +17,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { zl } from '../utils/format';
 
 interface ProduktFormState {
@@ -37,6 +45,15 @@ const EMPTY_FORM: ProduktFormState = {
   wymaga_recepty: false,
 };
 
+const formatPriceInput = (value: string | number): string => {
+  const normalized =
+    typeof value === 'number' ? String(value) : value.replace(',', '.').trim();
+  if (normalized === '') return '';
+  const parsed = Number(normalized);
+  if (Number.isNaN(parsed) || parsed < 0) return String(value);
+  return parsed.toFixed(2);
+};
+
 export const EmployeeProductsPage: React.FC = () => {
   const [produkty, setProdukty] = useState<Produkt[]>([]);
   const [kategorie, setKategorie] = useState<Kategoria[]>([]);
@@ -47,6 +64,7 @@ export const EmployeeProductsPage: React.FC = () => {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Produkt | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   // Filtry
@@ -54,7 +72,7 @@ export const EmployeeProductsPage: React.FC = () => {
   const [selectedKategoria, setSelectedKategoria] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
 
-  // Formularz dodawania / edycji
+  // Modal dodawania / edycji
   const [formOpen, setFormOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<ProduktFormState>(EMPTY_FORM);
@@ -102,7 +120,7 @@ export const EmployeeProductsPage: React.FC = () => {
       id_kategorii: kategorie[0] ? String(kategorie[0].id_kategorii) : '',
       id_dostawcy: dostawcy[0] ? String(dostawcy[0].id_dostawcy) : '',
     });
-    setError(null);
+    setFormError(null);
     setSuccessMsg(null);
     setFormOpen(true);
   };
@@ -113,46 +131,46 @@ export const EmployeeProductsPage: React.FC = () => {
       nazwa_produktu: produkt.nazwa_produktu,
       id_kategorii: String(produkt.id_kategorii),
       id_dostawcy: String(produkt.id_dostawcy),
-      cena: String(produkt.cena),
+      cena: formatPriceInput(Number(produkt.cena)),
       stan_magazynowy: String(produkt.stan_magazynowy),
       wymaga_recepty: Boolean(produkt.wymaga_recepty),
     });
-    setError(null);
+    setFormError(null);
     setSuccessMsg(null);
     setFormOpen(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const closeForm = () => {
     setFormOpen(false);
     setEditingId(null);
+    setFormError(null);
     setForm(EMPTY_FORM);
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    setError(null);
+    setFormError(null);
     setSuccessMsg(null);
 
     const idKategorii = Number(form.id_kategorii);
     const idDostawcy = Number(form.id_dostawcy);
-    const cena = Number(form.cena);
+    const cena = Number(form.cena.replace(',', '.'));
     const stan = Number(form.stan_magazynowy);
 
     if (!form.nazwa_produktu.trim()) {
-      setError('Podaj nazwę produktu.');
+      setFormError('Podaj nazwę produktu.');
       return;
     }
     if (!idKategorii || !idDostawcy) {
-      setError('Wybierz kategorię oraz dostawcę.');
+      setFormError('Wybierz kategorię oraz dostawcę.');
       return;
     }
-    if (Number.isNaN(cena) || cena < 0) {
-      setError('Podaj poprawną cenę (>= 0).');
+    if (form.cena.trim() === '' || Number.isNaN(cena) || cena < 0) {
+      setFormError('Podaj poprawną cenę (>= 0).');
       return;
     }
     if (!Number.isInteger(stan) || stan < 0) {
-      setError('Stan magazynowy musi być liczbą całkowitą >= 0.');
+      setFormError('Stan magazynowy musi być liczbą całkowitą >= 0.');
       return;
     }
 
@@ -169,30 +187,37 @@ export const EmployeeProductsPage: React.FC = () => {
     try {
       if (editingId !== null) {
         const updated = await produktyService.update(editingId, payload);
-        setProdukty((prev) =>
-          prev.map((p) => (p.id_produktu === updated.id_produktu ? updated : p)),
+        closeForm();
+        await load();
+        setSuccessMsg(
+          `Zaktualizowano produkt #${updated.id_produktu} (${updated.nazwa_produktu}).`,
         );
-        setSuccessMsg(`Zaktualizowano produkt #${updated.id_produktu} (${updated.nazwa_produktu}).`);
       } else {
         const created = await produktyService.create(payload);
-        setProdukty((prev) => [...prev, created]);
-        setSuccessMsg(`Dodano nowy produkt #${created.id_produktu} (${created.nazwa_produktu}).`);
+        closeForm();
+        await load();
+        setSuccessMsg(
+          `Dodano nowy produkt #${created.id_produktu} (${created.nazwa_produktu}).`,
+        );
       }
-      closeForm();
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const st = err.response?.status;
         if (st === 400) {
-          setError('Błąd walidacji danych produktu (400). Sprawdź poprawność pól.');
+          setFormError(
+            'Błąd walidacji danych produktu (400). Sprawdź poprawność pól.',
+          );
         } else if (st === 404) {
-          setError('Nie znaleziono wybranej kategorii, dostawcy lub produktu (404).');
+          setFormError(
+            'Nie znaleziono wybranej kategorii, dostawcy lub produktu (404).',
+          );
         } else if (st === 409) {
-          setError('Konflikt danych podczas zapisu produktu (409).');
+          setFormError('Konflikt danych podczas zapisu produktu (409).');
         } else {
-          setError('Błąd serwera podczas zapisu produktu.');
+          setFormError('Błąd serwera podczas zapisu produktu.');
         }
       } else {
-        setError('Nie udało się zapisać produktu.');
+        setFormError('Nie udało się zapisać produktu.');
       }
     } finally {
       setSaving(false);
@@ -208,11 +233,15 @@ export const EmployeeProductsPage: React.FC = () => {
     setSuccessMsg(null);
     try {
       await produktyService.delete(produkt.id_produktu);
-      setProdukty((prev) => prev.filter((p) => p.id_produktu !== produkt.id_produktu));
+      setProdukty((prev) =>
+        prev.filter((p) => p.id_produktu !== produkt.id_produktu),
+      );
       if (editingId === produkt.id_produktu) {
         closeForm();
       }
-      setSuccessMsg(`Usunięto produkt #${produkt.id_produktu} (${produkt.nazwa_produktu}).`);
+      setSuccessMsg(
+        `Usunięto produkt #${produkt.id_produktu} (${produkt.nazwa_produktu}).`,
+      );
       setDeleteTarget(null);
     } catch (err) {
       setDeleteTarget(null);
@@ -225,7 +254,9 @@ export const EmployeeProductsPage: React.FC = () => {
         } else if (st === 404) {
           setError(`Produkt #${produkt.id_produktu} nie istnieje (404).`);
         } else if (st === 400) {
-          setError(`Nieprawidłowe żądanie usunięcia produktu #${produkt.id_produktu} (400).`);
+          setError(
+            `Nieprawidłowe żądanie usunięcia produktu #${produkt.id_produktu} (400).`,
+          );
         } else {
           setError(
             'Nie można usunąć produktu, ponieważ znajduje się w historii zamówień. Ustaw jego stan na 0 szt.',
@@ -239,7 +270,8 @@ export const EmployeeProductsPage: React.FC = () => {
     }
   };
 
-  const hasActiveFilters = query.trim() !== '' || selectedKategoria !== '' || onlyLowStock;
+  const hasActiveFilters =
+    query.trim() !== '' || selectedKategoria !== '' || onlyLowStock;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -263,10 +295,12 @@ export const EmployeeProductsPage: React.FC = () => {
     });
   }, [produkty, query, selectedKategoria, onlyLowStock]);
 
-  const deletingBusy = deleteTarget !== null && deletingId === deleteTarget.id_produktu;
+  const deletingBusy =
+    deleteTarget !== null && deletingId === deleteTarget.id_produktu;
 
   return (
     <div className="space-y-6">
+      {/* Modal potwierdzenia usunięcia */}
       <AlertDialog
         open={deleteTarget !== null}
         onOpenChange={(open) => {
@@ -297,35 +331,213 @@ export const EmployeeProductsPage: React.FC = () => {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* Modal dodawania / edycji produktu */}
+      <Dialog
+        open={formOpen}
+        onOpenChange={(open) => {
+          if (!open && !saving) {
+            closeForm();
+          }
+        }}
+      >
+        <DialogContent className="sm:max-w-lg p-6">
+          <DialogHeader>
+            <DialogTitle>
+              {editingId !== null
+                ? `Edycja produktu #${editingId}`
+                : 'Dodaj nowy produkt'}
+            </DialogTitle>
+            <DialogDescription>
+              {editingId !== null
+                ? 'Zaktualizuj dane produktu oraz bieżący stan magazynowy.'
+                : 'Wprowadź dane nowego produktu w katalogu apteki.'}
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {formError && (
+              <div className="bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-xs text-rose-800">
+                {formError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="product-name"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1"
+                >
+                  Nazwa produktu *
+                </label>
+                <input
+                  id="product-name"
+                  type="text"
+                  required
+                  maxLength={100}
+                  value={form.nazwa_produktu}
+                  onChange={(e) =>
+                    setForm({ ...form, nazwa_produktu: e.target.value })
+                  }
+                  placeholder="np. Ibuprom 200mg"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="product-category"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1"
+                >
+                  Kategoria *
+                </label>
+                <select
+                  id="product-category"
+                  required
+                  value={form.id_kategorii}
+                  onChange={(e) =>
+                    setForm({ ...form, id_kategorii: e.target.value })
+                  }
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                >
+                  <option value="">Wybierz kategorię...</option>
+                  {kategorie.map((k) => (
+                    <option key={k.id_kategorii} value={k.id_kategorii}>
+                      {k.nazwa_kategorii}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="product-supplier"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1"
+                >
+                  Dostawca *
+                </label>
+                <select
+                  id="product-supplier"
+                  required
+                  value={form.id_dostawcy}
+                  onChange={(e) =>
+                    setForm({ ...form, id_dostawcy: e.target.value })
+                  }
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                >
+                  <option value="">Wybierz dostawcę...</option>
+                  {dostawcy.map((d) => (
+                    <option key={d.id_dostawcy} value={d.id_dostawcy}>
+                      {d.nazwa_firmy}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="product-price"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1"
+                >
+                  Cena (PLN) *
+                </label>
+                <input
+                  id="product-price"
+                  type="number"
+                  required
+                  step="0.01"
+                  min="0"
+                  max="99999999.99"
+                  value={form.cena}
+                  onChange={(e) => setForm({ ...form, cena: e.target.value })}
+                  onBlur={() =>
+                    setForm((prev) => ({
+                      ...prev,
+                      cena: formatPriceInput(prev.cena),
+                    }))
+                  }
+                  placeholder="12.50"
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="product-stock"
+                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1"
+                >
+                  Stan magazynowy (szt.) *
+                </label>
+                <input
+                  id="product-stock"
+                  type="number"
+                  required
+                  step="1"
+                  min="0"
+                  value={form.stan_magazynowy}
+                  onChange={(e) =>
+                    setForm({ ...form, stan_magazynowy: e.target.value })
+                  }
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                />
+              </div>
+
+              <div className="sm:col-span-2">
+                <label className="inline-flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={form.wymaga_recepty}
+                    onChange={(e) =>
+                      setForm({ ...form, wymaga_recepty: e.target.checked })
+                    }
+                    className="accent-teal-600 rounded"
+                  />
+                  <span>Wymaga recepty (Rx)</span>
+                </label>
+              </div>
+            </div>
+
+            <DialogFooter className="-mx-6 -mb-6 mt-2 px-6 py-4">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={closeForm}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-all"
+              >
+                Anuluj
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-sm font-semibold transition-all"
+              >
+                {saving
+                  ? 'Zapisywanie...'
+                  : editingId !== null
+                    ? 'Zapisz zmiany'
+                    : 'Dodaj produkt'}
+              </button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
       {/* Nagłówek i filtry */}
       <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
         <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">
-              Magazyn i katalog produktów
-            </h2>
+            <h2 className="text-xl font-bold text-slate-900">Produkty</h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Dodawanie, edycja stanów magazynowych i usuwanie produktów
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={openCreateForm}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm rounded-xl transition-all"
-            >
-              + Dodaj produkt
-            </button>
-            <button
-              type="button"
-              onClick={load}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 px-4 py-2 border border-slate-200 hover:bg-slate-50 disabled:opacity-50 text-slate-700 font-medium text-sm rounded-xl transition-all"
-            >
-              Odśwież
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={openCreateForm}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm rounded-xl shadow-sm shadow-teal-600/20 transition-all"
+          >
+            + Dodaj produkt
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
@@ -404,156 +616,15 @@ export const EmployeeProductsPage: React.FC = () => {
         </div>
       )}
 
-      {/* Formularz dodawania / edycji */}
-      {formOpen && (
-        <form
-          onSubmit={handleSubmit}
-          className="bg-white rounded-2xl shadow-sm border border-teal-200 p-6 space-y-4"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-base font-bold text-slate-900">
-              {editingId !== null
-                ? `Edycja produktu #${editingId}`
-                : 'Dodaj nowy produkt'}
-            </h3>
-            <button
-              type="button"
-              onClick={closeForm}
-              className="text-xs font-semibold text-slate-500 hover:text-slate-800"
-            >
-              Anuluj
-            </button>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div className="md:col-span-2 lg:col-span-1">
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Nazwa produktu *
-              </label>
-              <input
-                type="text"
-                required
-                maxLength={100}
-                value={form.nazwa_produktu}
-                onChange={(e) => setForm({ ...form, nazwa_produktu: e.target.value })}
-                placeholder="np. Ibuprom 200mg"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-teal-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Kategoria *
-              </label>
-              <select
-                required
-                value={form.id_kategorii}
-                onChange={(e) => setForm({ ...form, id_kategorii: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:border-teal-500"
-              >
-                <option value="">Wybierz kategorię...</option>
-                {kategorie.map((k) => (
-                  <option key={k.id_kategorii} value={k.id_kategorii}>
-                    {k.nazwa_kategorii}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Dostawca *
-              </label>
-              <select
-                required
-                value={form.id_dostawcy}
-                onChange={(e) => setForm({ ...form, id_dostawcy: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:border-teal-500"
-              >
-                <option value="">Wybierz dostawcę...</option>
-                {dostawcy.map((d) => (
-                  <option key={d.id_dostawcy} value={d.id_dostawcy}>
-                    {d.nazwa_firmy}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Cena (PLN) *
-              </label>
-              <input
-                type="number"
-                required
-                step="0.01"
-                min="0"
-                max="99999999.99"
-                value={form.cena}
-                onChange={(e) => setForm({ ...form, cena: e.target.value })}
-                placeholder="12.50"
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-teal-500"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">
-                Stan magazynowy (szt.) *
-              </label>
-              <input
-                type="number"
-                required
-                step="1"
-                min="0"
-                value={form.stan_magazynowy}
-                onChange={(e) => setForm({ ...form, stan_magazynowy: e.target.value })}
-                className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-teal-500"
-              />
-            </div>
-
-            <div className="flex items-end pb-1">
-              <label className="inline-flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={form.wymaga_recepty}
-                  onChange={(e) => setForm({ ...form, wymaga_recepty: e.target.checked })}
-                  className="accent-teal-600 rounded"
-                />
-                <span>Wymaga recepty (Rx)</span>
-              </label>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <button
-              type="button"
-              onClick={closeForm}
-              className="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50"
-            >
-              Anuluj
-            </button>
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-sm font-semibold transition-all"
-            >
-              {saving
-                ? 'Zapisywanie...'
-                : editingId !== null
-                  ? 'Zapisz zmiany'
-                  : 'Dodaj produkt'}
-            </button>
-          </div>
-        </form>
-      )}
-
       {/* Tabela produktów */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
         <div className="overflow-x-auto relative min-h-[260px]">
           {loading && (
             <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
               <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-medium text-slate-600">Ładowanie katalogu...</p>
+              <p className="text-sm font-medium text-slate-600">
+                Ładowanie katalogu...
+              </p>
             </div>
           )}
 
@@ -582,8 +653,11 @@ export const EmployeeProductsPage: React.FC = () => {
                   const isDeleting = deletingId === produkt.id_produktu;
 
                   return (
-                    <tr key={produkt.id_produktu} className="hover:bg-slate-50/60">
-                      <td className="py-3.5 px-4 font-mono text-xs text-slate-500">
+                    <tr
+                      key={produkt.id_produktu}
+                      className="hover:bg-slate-50/60"
+                    >
+                      <td className="py-3.5 px-4 font-mono text-xs text-slate-500 whitespace-nowrap">
                         #{produkt.id_produktu}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-slate-900">
@@ -596,13 +670,16 @@ export const EmployeeProductsPage: React.FC = () => {
                         {dost ? dost.nazwa_firmy : `#${produkt.id_dostawcy}`}
                       </td>
                       <td className="py-3.5 px-4 text-right font-medium text-slate-900 whitespace-nowrap">
-                        {zl(produkt.cena)}
+                        {zl(Number(produkt.cena))}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <StockBadge qty={produkt.stan_magazynowy ?? 0} compact />
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <RxBadge required={Boolean(produkt.wymaga_recepty)} compact />
+                        <RxBadge
+                          required={Boolean(produkt.wymaga_recepty)}
+                          compact
+                        />
                       </td>
                       <td className="py-3.5 px-4 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">

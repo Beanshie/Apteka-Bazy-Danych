@@ -21,7 +21,7 @@ const employeeNavLinkClass = (isActive: boolean) =>
 const EMPLOYEE_NAV_ITEMS = [
   { to: '/panel/zamowienia', label: 'Panel zamówień' },
   { to: '/panel/recepty', label: 'Recepty' },
-  { to: '/panel/produkty', label: 'Magazyn / Produkty' },
+  { to: '/panel/produkty', label: 'Produkty' },
   { to: '/panel/klienci', label: 'Klienci' },
   { to: '/raporty', label: 'Raporty' },
 ] as const;

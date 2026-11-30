@@ -27,13 +27,13 @@ export const Breadcrumbs: React.FC = () => {
     } else if (pathname === '/panel/recepty') {
       crumbs.push({ label: 'Recepty' });
     } else if (pathname === '/panel/produkty') {
-      crumbs.push({ label: 'Magazyn i produkty' });
+      crumbs.push({ label: 'Produkty' });
     } else if (pathname === '/panel/klienci') {
       crumbs.push({ label: 'Klienci' });
     } else if (pathname === '/raporty') {
       crumbs.push({ label: 'Raporty' });
     } else if (/^\/produkty\/\d+$/.test(pathname)) {
-      crumbs.push({ label: 'Magazyn i produkty', to: '/panel/produkty' });
+      crumbs.push({ label: 'Produkty', to: '/panel/produkty' });
       crumbs.push({ label: 'Szczegóły produktu' });
     } else {
       const segments = pathname.split('/').filter(Boolean);
