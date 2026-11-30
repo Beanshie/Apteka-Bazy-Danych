@@ -45,3 +45,16 @@ export const formatDateShortPl = (iso: string): string => {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`;
 };
+
+export const formatPhonePl = (phone: string | null | undefined): string => {
+  if (!phone) return '';
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length === 9) {
+    return digits.replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3');
+  }
+  if (digits.length === 11 && digits.startsWith('48')) {
+    return `+48 ${digits.slice(2).replace(/(\d{3})(\d{3})(\d{3})/, '$1 $2 $3')}`;
+  }
+  return trimmed;
+};

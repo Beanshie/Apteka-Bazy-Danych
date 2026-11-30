@@ -16,7 +16,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet';
-import { formatDateShortPl, zl } from '../utils/format';
+import { formatDateShortPl, formatPhonePl, zl } from '../utils/format';
 
 const formatOrderCount = (count: number): string => {
   if (count === 0) return 'Brak';
@@ -166,35 +166,37 @@ export const EmployeeClientsPage: React.FC = () => {
         >
           {selectedKlient && (
             <>
-              <SheetHeader className="p-6 pb-4 pr-12 border-b border-slate-200 bg-slate-50/70">
-                <SheetTitle className="text-lg font-bold text-slate-900">
+              <SheetHeader className="px-5 py-4 pr-12 border-b border-slate-200 bg-slate-50/70">
+                <SheetTitle className="text-base font-bold text-slate-900">
                   {selectedKlient.imie} {selectedKlient.nazwisko}
                 </SheetTitle>
-                <SheetDescription className="text-xs text-slate-600 space-y-0.5">
-                  <span className="block">{selectedKlient.email}</span>
+                <SheetDescription className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                  <span>{selectedKlient.email}</span>
                   {selectedKlient.telefon && (
-                    <span className="block">tel. {selectedKlient.telefon}</span>
+                    <span className="tabular-nums">
+                      tel. {formatPhonePl(selectedKlient.telefon)}
+                    </span>
                   )}
                 </SheetDescription>
               </SheetHeader>
 
-              <div className="p-6 space-y-6">
+              <div className="p-5 space-y-5">
                 {loadingDetails ? (
-                  <div className="py-16 flex flex-col items-center justify-center gap-3">
-                    <div className="w-7 h-7 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
-                    <span className="text-sm text-slate-600">
+                  <div className="py-12 flex flex-col items-center justify-center gap-2.5">
+                    <div className="w-6 h-6 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
+                    <span className="text-xs text-slate-600">
                       Pobieranie danych klienta...
                     </span>
                   </div>
                 ) : (
                   <>
                     {/* Sekcja: Zamówienia */}
-                    <section className="space-y-3">
-                      <h3 className="text-sm font-bold text-slate-900">
+                    <section className="space-y-2.5">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                         Zamówienia ({zamowienia.length})
                       </h3>
                       {ordersError ? (
-                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
                           {ordersError}
                         </div>
                       ) : zamowienia.length === 0 ? (
@@ -204,22 +206,22 @@ export const EmployeeClientsPage: React.FC = () => {
                           {zamowienia.map((z) => (
                             <li
                               key={z.id_zamowienia}
-                              className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs space-y-2"
+                              className="p-3 rounded-lg bg-slate-50/70 border border-slate-200 text-xs space-y-1.5"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <Link
                                   to={`/zamowienia/${z.id_zamowienia}`}
                                   onClick={closeClientSheet}
-                                  className="font-mono font-bold text-teal-700 hover:underline"
+                                  className="font-sans font-medium text-teal-700 hover:underline"
                                 >
-                                  Zamówienie #{z.id_zamowienia} →
+                                  Zamówienie {z.id_zamowienia} →
                                 </Link>
-                                <span className="font-semibold text-slate-900 whitespace-nowrap">
+                                <span className="font-semibold text-slate-900 tabular-nums whitespace-nowrap">
                                   {zl(Number(z.suma_calkowita))}
                                 </span>
                               </div>
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-slate-500">
+                                <span className="text-slate-500 tabular-nums">
                                   {formatDateShortPl(z.data_zamowienia)}
                                 </span>
                                 <OrderStatusBadge status={z.status_zamowienia} />
@@ -231,12 +233,12 @@ export const EmployeeClientsPage: React.FC = () => {
                     </section>
 
                     {/* Sekcja: Zapisane adresy */}
-                    <section className="space-y-3 pt-4 border-t border-slate-100">
-                      <h3 className="text-sm font-bold text-slate-900">
+                    <section className="space-y-2.5 pt-4 border-t border-slate-100">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                         Zapisane adresy ({adresy.length})
                       </h3>
                       {addressesError ? (
-                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
                           {addressesError}
                         </div>
                       ) : adresy.length === 0 ? (
@@ -248,15 +250,15 @@ export const EmployeeClientsPage: React.FC = () => {
                           {adresy.map((a) => (
                             <li
                               key={a.id_adresu}
-                              className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs space-y-0.5"
+                              className="p-3 rounded-lg bg-slate-50/70 border border-slate-200 text-xs space-y-0.5"
                             >
-                              <p className="font-semibold text-slate-800">
+                              <p className="font-medium text-slate-900">
                                 ul. {a.ulica} {a.numer_domu}
                                 {a.numer_mieszkania
                                   ? `/${a.numer_mieszkania}`
                                   : ''}
                               </p>
-                              <p className="text-slate-500">
+                              <p className="text-slate-500 tabular-nums">
                                 {a.kod_pocztowy} {a.miasto}
                               </p>
                             </li>
@@ -266,12 +268,12 @@ export const EmployeeClientsPage: React.FC = () => {
                     </section>
 
                     {/* Sekcja: E-recepty */}
-                    <section className="space-y-3 pt-4 border-t border-slate-100">
-                      <h3 className="text-sm font-bold text-slate-900">
+                    <section className="space-y-2.5 pt-4 border-t border-slate-100">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                         E-recepty ({recepty.length})
                       </h3>
                       {prescriptionsError ? (
-                        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
                           {prescriptionsError}
                         </div>
                       ) : recepty.length === 0 ? (
@@ -281,13 +283,16 @@ export const EmployeeClientsPage: React.FC = () => {
                           {recepty.map((r) => (
                             <li
                               key={r.id_recepty}
-                              className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs flex items-center justify-between gap-3"
+                              className="p-3 rounded-lg bg-slate-50/70 border border-slate-200 text-xs flex items-center justify-between gap-3"
                             >
                               <div className="space-y-0.5">
-                                <p className="font-mono font-semibold text-slate-800">
-                                  Kod: {r.kod_recepty}
+                                <p className="text-slate-600">
+                                  Kod:{' '}
+                                  <span className="font-mono font-semibold text-slate-900">
+                                    {r.kod_recepty}
+                                  </span>
                                 </p>
-                                <p className="font-mono text-slate-500">
+                                <p className="text-slate-500 tabular-nums">
                                   PESEL: {r.pesel_pacjenta}
                                 </p>
                               </div>
@@ -387,8 +392,10 @@ export const EmployeeClientsPage: React.FC = () => {
                       <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
                         {klient.email}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
-                        {klient.telefon ?? (
+                      <td className="py-3.5 px-4 text-slate-600 tabular-nums whitespace-nowrap">
+                        {klient.telefon ? (
+                          formatPhonePl(klient.telefon)
+                        ) : (
                           <span className="text-slate-400">—</span>
                         )}
                       </td>
