@@ -1,14 +1,33 @@
 import type { StatusZamowienia } from '../types/zamowienie';
 import type { StatusRecepty } from '../types/recepta';
 import type { StatusPlatnosci } from '../types/platnosc';
+import {
+  EFFECTIVE_PAYMENT_STATUS_LABELS,
+  ORDER_STATUS_LABELS,
+  PAYMENT_STATUS_LABELS,
+  resolveEffectivePaymentStatus,
+  type EffectivePaymentStatus,
+} from '../lib/statusLabels';
+
+export {
+  EFFECTIVE_PAYMENT_STATUS_LABELS,
+  EFFECTIVE_PAYMENT_STATUS_OPTIONS,
+  ORDER_MANAGEMENT_STATUS_OPTIONS,
+  ORDER_STATUS_LABELS,
+  ORDER_STATUS_OPTIONS,
+  PAYMENT_STATUS_LABELS,
+  PAYMENT_STATUS_OPTIONS,
+  resolveEffectivePaymentStatus,
+  type EffectivePaymentStatus,
+} from '../lib/statusLabels';
 
 export const RxBadge = ({ required }: { required: boolean }) =>
   required ? (
-    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200">
+    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 whitespace-nowrap">
       Rx - Wymagana
     </span>
   ) : (
-    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
+    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
       Bez recepty (OTC)
     </span>
   );
@@ -40,85 +59,69 @@ export const StockBadge = ({
           ];
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border ${style}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border whitespace-nowrap ${style}`}>
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot}`} />
       {label}
     </span>
   );
 };
 
-const ORDER_STATUS_CONFIG: Record<
-  StatusZamowienia,
-  { style: string; dot: string; label: string; compactLabel: string }
-> = {
+const ORDER_STATUS_STYLES: Record<StatusZamowienia, { style: string; dot: string }> = {
   NOWE: {
     style: 'bg-sky-50 text-sky-700 border-sky-200',
     dot: 'bg-sky-500',
-    label: 'Przyjęte do realizacji',
-    compactLabel: 'Przyjęte',
   },
   OPLACONE: {
     style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dot: 'bg-emerald-500',
-    label: 'Opłacone — w przygotowaniu',
-    compactLabel: 'Opłacone',
   },
   W_REALIZACJI: {
     style: 'bg-amber-50 text-amber-700 border-amber-200',
     dot: 'bg-amber-500',
-    label: 'W trakcie realizacji',
-    compactLabel: 'W realizacji',
   },
   WYSLANE: {
     style: 'bg-amber-50 text-amber-700 border-amber-200',
     dot: 'bg-amber-500',
-    label: 'W dostawie',
-    compactLabel: 'W dostawie',
   },
   ZREALIZOWANE: {
     style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dot: 'bg-emerald-500',
-    label: 'Zrealizowane',
-    compactLabel: 'Zrealizowane',
   },
   ANULOWANE: {
     style: 'bg-rose-50 text-rose-700 border-rose-200',
     dot: 'bg-rose-500',
-    label: 'Anulowane',
-    compactLabel: 'Anulowane',
   },
 };
 
 export const OrderStatusBadge = ({
   status,
   isPaid,
-  compact = false,
 }: {
   status: StatusZamowienia;
   isPaid?: boolean;
   compact?: boolean;
 }) => {
-  const cfg =
-    status === 'NOWE' && isPaid === false
-      ? {
-          style: 'bg-amber-50 text-amber-700 border-amber-200',
-          dot: 'bg-amber-500',
-          label: 'Oczekuje na płatność',
-          compactLabel: 'Oczekuje',
-        }
-      : ORDER_STATUS_CONFIG[status] ?? {
-          style: 'bg-slate-100 text-slate-600 border-slate-200',
-          dot: 'bg-slate-400',
-          label: status,
-          compactLabel: status,
-        };
+  const isAwaitingPayment = status === 'NOWE' && isPaid === false;
+  const visual = isAwaitingPayment
+    ? {
+        style: 'bg-amber-50 text-amber-700 border-amber-200',
+        dot: 'bg-amber-500',
+      }
+    : ORDER_STATUS_STYLES[status] ?? {
+        style: 'bg-slate-100 text-slate-600 border-slate-200',
+        dot: 'bg-slate-400',
+      };
+
+  const label = isAwaitingPayment
+    ? PAYMENT_STATUS_LABELS.OCZEKUJACA
+    : ORDER_STATUS_LABELS[status] ?? status;
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${cfg.style}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${visual.style}`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} />
-      {compact ? cfg.compactLabel : cfg.label}
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${visual.dot}`} />
+      {label}
     </span>
   );
 };
@@ -157,63 +160,65 @@ export const ReceptaStatusBadge = ({ status }: { status: StatusRecepty }) => {
   };
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${cfg.style}`}>
-      <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
+    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${cfg.style}`}>
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} />
       {cfg.label}
     </span>
   );
 };
 
-const PLATNOSC_STATUS_CONFIG: Record<
-  StatusPlatnosci,
-  { style: string; dot: string; label: string; compactLabel: string }
+const PLATNOSC_STATUS_STYLES: Record<
+  EffectivePaymentStatus,
+  { style: string; dot: string }
 > = {
   OCZEKUJACA: {
     style: 'bg-amber-50 text-amber-700 border-amber-200',
     dot: 'bg-amber-500',
-    label: 'Oczekuje na płatność',
-    compactLabel: 'Oczekuje',
   },
   OPLACONA: {
     style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     dot: 'bg-emerald-500',
-    label: 'Opłacone',
-    compactLabel: 'Opłacone',
   },
   NIEUDANA: {
     style: 'bg-rose-50 text-rose-700 border-rose-200',
     dot: 'bg-rose-500',
-    label: 'Nieopłacone / Odrzucone',
-    compactLabel: 'Nieopłacone',
   },
   ZWROCONA: {
     style: 'bg-slate-100 text-slate-700 border-slate-300',
     dot: 'bg-slate-500',
-    label: 'Zwrócone',
-    compactLabel: 'Zwrócone',
+  },
+  ANULOWANA: {
+    style: 'bg-slate-100 text-slate-600 border-slate-200',
+    dot: 'bg-slate-400',
   },
 };
 
 export const PlatnoscStatusBadge = ({
   status,
-  compact = false,
+  orderStatus,
 }: {
-  status: StatusPlatnosci;
+  status: EffectivePaymentStatus | StatusPlatnosci;
+  orderStatus?: StatusZamowienia;
   compact?: boolean;
 }) => {
-  const cfg = PLATNOSC_STATUS_CONFIG[status] ?? {
+  const effectiveStatus: EffectivePaymentStatus =
+    orderStatus !== undefined && status !== 'ANULOWANA'
+      ? resolveEffectivePaymentStatus(orderStatus, status)
+      : status;
+
+  const visual = PLATNOSC_STATUS_STYLES[effectiveStatus] ?? {
     style: 'bg-slate-100 text-slate-600 border-slate-200',
     dot: 'bg-slate-400',
-    label: status,
-    compactLabel: status,
   };
+
+  const label = EFFECTIVE_PAYMENT_STATUS_LABELS[effectiveStatus] ?? effectiveStatus;
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${cfg.style}`}
+      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${visual.style}`}
     >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} />
-      {compact ? cfg.compactLabel : cfg.label}
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${visual.dot}`} />
+      {label}
     </span>
   );
 };
