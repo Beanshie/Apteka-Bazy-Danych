@@ -83,12 +83,25 @@ const ORDER_STATUS_CONFIG: Record<
   },
 };
 
-export const OrderStatusBadge = ({ status }: { status: StatusZamowienia }) => {
-  const cfg = ORDER_STATUS_CONFIG[status] ?? {
-    style: 'bg-slate-100 text-slate-600 border-slate-200',
-    dot: 'bg-slate-400',
-    label: status,
-  };
+export const OrderStatusBadge = ({
+  status,
+  isPaid,
+}: {
+  status: StatusZamowienia;
+  isPaid?: boolean;
+}) => {
+  const cfg =
+    status === 'NOWE' && isPaid === false
+      ? {
+          style: 'bg-amber-50 text-amber-700 border-amber-200',
+          dot: 'bg-amber-500',
+          label: 'Oczekuje na płatność',
+        }
+      : ORDER_STATUS_CONFIG[status] ?? {
+          style: 'bg-slate-100 text-slate-600 border-slate-200',
+          dot: 'bg-slate-400',
+          label: status,
+        };
 
   return (
     <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border ${cfg.style}`}>
