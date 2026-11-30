@@ -23,14 +23,13 @@ export const Breadcrumbs: React.FC = () => {
   } else if (pathname === '/zamowienia') {
     crumbs.push({ label: 'Moje zamówienia' });
   } else if (/^\/zamowienia\/\d+$/.test(pathname)) {
-    const id = pathname.split('/')[2];
     if (isEmployee) {
       crumbs.push({ label: 'Panel pracownika' });
       crumbs.push({ label: 'Zamówienia', to: '/panel/zamowienia' });
     } else {
       crumbs.push({ label: 'Moje zamówienia', to: '/zamowienia' });
     }
-    crumbs.push({ label: `Szczegóły zamówienia ${id}` });
+    crumbs.push({ label: 'Szczegóły zamówienia' });
   } else if (/^\/produkty\/\d+$/.test(pathname)) {
     crumbs.push({ label: 'Szczegóły produktu' });
   } else if (pathname === '/login') {

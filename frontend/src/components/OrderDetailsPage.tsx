@@ -12,7 +12,8 @@ import type { AdresKlienta } from '../types/adres_klienta';
 import type { Recepta } from '../types/recepta';
 import type { Platnosc } from '../types/platnosc';
 import { OrderStatusBadge, PlatnoscStatusBadge, ReceptaStatusBadge, RxBadge } from './Badges';
-import { formatDatePl, zl } from '../utils/format';
+import { PaymentModal, normalizeOnlinePaymentMethod } from './PaymentModal';
+import { formatDatePl, formatPaymentMethod, zl } from '../utils/format';
 
 export const OrderDetailsPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -27,6 +28,7 @@ export const OrderDetailsPage: React.FC = () => {
 
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -145,11 +147,52 @@ export const OrderDetailsPage: React.FC = () => {
     }
   };
 
-  const backTo = user.typ_konta === 'PRACOWNIK' ? '/panel/zamowienia' : '/zamowienia';
-  const backLabel =
-    user.typ_konta === 'PRACOWNIK'
-      ? '← Wróć do panelu zamówień'
-      : '← Wróć do moich zamówień';
+  const handlePaymentSuccess = async () => {
+    if (!zamowienie) return;
+    const paidAt = new Date().toISOString();
+
+    if (platnosc) {
+      const nextMethod = platnosc.metoda_platnosci;
+      let updated: Platnosc = {
+        ...platnosc,
+        status_platnosci: 'OPLACONA',
+        data_platnosci: paidAt,
+      };
+      try {
+        updated = await platnosciService.update(platnosc.id_platnosci, {
+          id_zamowienia: platnosc.id_zamowienia,
+          metoda_platnosci: nextMethod,
+          status_platnosci: 'OPLACONA',
+          data_platnosci: paidAt,
+        });
+      } catch (updateErr) {
+        console.warn('Nie udało się zaktualizować statusu płatności w API:', updateErr);
+      }
+      setPlatnosc(updated);
+    } else {
+      const fallbackMethod = normalizeOnlinePaymentMethod(null);
+      let created: Platnosc = {
+        id_platnosci: 0,
+        id_zamowienia: zamowienie.id_zamowienia,
+        metoda_platnosci: fallbackMethod,
+        status_platnosci: 'OPLACONA',
+        data_platnosci: paidAt,
+      };
+      try {
+        created = await platnosciService.create({
+          id_zamowienia: zamowienie.id_zamowienia,
+          metoda_platnosci: fallbackMethod,
+          status_platnosci: 'OPLACONA',
+          data_platnosci: paidAt,
+        });
+      } catch (createErr) {
+        console.warn('Nie udało się zapisać płatności w API:', createErr);
+      }
+      setPlatnosc(created);
+    }
+
+    setPaymentModalOpen(false);
+  };
 
   if (loading) {
     return (
@@ -164,28 +207,20 @@ export const OrderDetailsPage: React.FC = () => {
 
   if (error || !zamowienie) {
     return (
-      <div className="space-y-4">
-        <Link
-          to={backTo}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:underline"
+      <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-rose-900 space-y-3">
+        <h3 className="font-semibold text-rose-950">
+          Nie udało się wczytać zamówienia {id}
+        </h3>
+        <p className="text-xs sm:text-sm text-rose-800">
+          {error ?? 'Zamówienie nie zostało znalezione.'}
+        </p>
+        <button
+          type="button"
+          onClick={load}
+          className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-all"
         >
-          {backLabel}
-        </Link>
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-6 text-rose-900 space-y-3">
-          <h3 className="font-semibold text-rose-950">
-            Nie udało się wczytać zamówienia {id}
-          </h3>
-          <p className="text-xs sm:text-sm text-rose-800">
-            {error ?? 'Zamówienie nie zostało znalezione.'}
-          </p>
-          <button
-            type="button"
-            onClick={load}
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-all"
-          >
-            Spróbuj ponownie
-          </button>
-        </div>
+          Spróbuj ponownie
+        </button>
       </div>
     );
   }
@@ -210,28 +245,43 @@ export const OrderDetailsPage: React.FC = () => {
   }
 
   const usedRecepty = Object.values(receptyMap);
+  const canPayOrder =
+    zamowienie.status_zamowienia !== 'ANULOWANE' &&
+    (platnosc === null || platnosc.status_platnosci === 'OCZEKUJACA');
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <Link
-          to={backTo}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:underline"
-        >
-          {backLabel}
-        </Link>
+      <PaymentModal
+        isOpen={paymentModalOpen}
+        amount={Number(zamowienie.suma_calkowita ?? 0)}
+        method={platnosc?.metoda_platnosci ?? 'BLIK'}
+        onSuccess={handlePaymentSuccess}
+        onClose={() => setPaymentModalOpen(false)}
+      />
 
-        {zamowienie.status_zamowienia === 'NOWE' && (
-          <button
-            type="button"
-            disabled={cancelling}
-            onClick={handleCancelOrder}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-700 text-xs font-semibold transition-all"
-          >
-            {cancelling ? 'Anulowanie...' : 'Anuluj zamówienie'}
-          </button>
-        )}
-      </div>
+      {(canPayOrder || zamowienie.status_zamowienia === 'NOWE') && (
+        <div className="flex flex-wrap items-center justify-end gap-2.5">
+          {canPayOrder && (
+            <button
+              type="button"
+              onClick={() => setPaymentModalOpen(true)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white text-xs font-semibold shadow-sm shadow-teal-600/20 transition-all"
+            >
+              Opłać zamówienie
+            </button>
+          )}
+          {zamowienie.status_zamowienia === 'NOWE' && (
+            <button
+              type="button"
+              disabled={cancelling}
+              onClick={handleCancelOrder}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-700 text-xs font-semibold transition-all"
+            >
+              {cancelling ? 'Anulowanie...' : 'Anuluj zamówienie'}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Nagłówek zamówienia */}
       <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-6">
@@ -276,7 +326,7 @@ export const OrderDetailsPage: React.FC = () => {
               </div>
             ) : (
               <p className="text-slate-600 font-mono text-xs">
-                ID adresu: #{zamowienie.id_adresu}
+                ID adresu: {zamowienie.id_adresu}
               </p>
             )}
           </div>
@@ -286,14 +336,25 @@ export const OrderDetailsPage: React.FC = () => {
               Płatność
             </span>
             {platnosc ? (
-              <div className="text-slate-800 space-y-1">
-                <p className="font-semibold">{platnosc.metoda_platnosci}</p>
-                <PlatnoscStatusBadge status={platnosc.status_platnosci} />
+              <div className="text-slate-800 space-y-1.5">
+                <p className="font-semibold">
+                  {formatPaymentMethod(platnosc.metoda_platnosci)}
+                </p>
+                <div>
+                  <PlatnoscStatusBadge status={platnosc.status_platnosci} />
+                </div>
               </div>
             ) : (
-              <p className="text-xs text-slate-500">
-                Brak zarejestrowanej płatności
-              </p>
+              <div className="space-y-1.5">
+                <p className="text-xs text-slate-500">
+                  Brak zarejestrowanej płatności
+                </p>
+                {zamowienie.status_zamowienia !== 'ANULOWANE' && (
+                  <div>
+                    <PlatnoscStatusBadge status="OCZEKUJACA" />
+                  </div>
+                )}
+              </div>
             )}
           </div>
 
@@ -358,11 +419,8 @@ export const OrderDetailsPage: React.FC = () => {
                       >
                         {prod
                           ? prod.nazwa_produktu
-                          : `Produkt #${pozycja.id_produktu}`}
+                          : `Produkt ${pozycja.id_produktu}`}
                       </Link>
-                      <p className="text-xs text-slate-400 font-mono">
-                        ID produktu: #{pozycja.id_produktu}
-                      </p>
                     </td>
                     <td className="py-4 px-4 sm:px-6 whitespace-nowrap">
                       {pozycja.id_recepty ? (
@@ -371,7 +429,7 @@ export const OrderDetailsPage: React.FC = () => {
                           <span className="text-[11px] font-mono text-slate-500">
                             {recepta
                               ? `Kod: ${recepta.kod_recepty}`
-                              : `Recepta #${pozycja.id_recepty}`}
+                              : `Recepta ${pozycja.id_recepty}`}
                           </span>
                         </div>
                       ) : (

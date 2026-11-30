@@ -1,5 +1,25 @@
 export const zl = (n: number) => n.toFixed(2).replace('.', ',') + ' zł';
 
+export const formatPaymentMethod = (method: string): string => {
+  const normalized = method.trim().toUpperCase();
+  switch (normalized) {
+    case 'BLIK':
+      return 'BLIK';
+    case 'KARTA':
+    case 'KARTA_PLATNICZA':
+    case 'KARTA PŁATNICZA':
+      return 'Karta płatnicza';
+    case 'PRZELEW':
+    case 'SZYBKI_PRZELEW':
+    case 'PRZELEW_ONLINE':
+      return 'Szybki przelew';
+    case 'PRZY_ODBIORZE':
+      return 'Przy odbiorze';
+    default:
+      return method;
+  }
+};
+
 export const formatDatePl = (iso: string, month: 'long' | 'short' = 'long') => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
