@@ -118,7 +118,7 @@ export const Layout = () => {
                   employeeNavLinkClass(
                     isActive ||
                       (item.to === '/panel/zamowienia' &&
-                        /^\/zamowienia\/\d+$/.test(location.pathname)),
+                        /^\/(?:panel\/)?zamowienia\/\d+$/.test(location.pathname)),
                   )
                 }
               >
@@ -126,55 +126,54 @@ export const Layout = () => {
               </NavLink>
             ))}
           </nav>
+
+          {/* Sekcja konta przypięta na dole sidebara */}
+          <div className="mt-auto border-t border-slate-200 p-4 space-y-3 shrink-0">
+            <p className="px-1 text-sm font-semibold text-slate-900 truncate">
+              {user.imie} {user.nazwisko}
+            </p>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="w-full inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 transition-colors"
+            >
+              Wyloguj
+            </button>
+          </div>
         </aside>
 
-        {/* Prawa kolumna: minimalistyczny górny pasek + breadcrumbs + treść główna */}
+        {/* Prawa kolumna: mobilny pasek (tylko < lg) + breadcrumbs + treść główna */}
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
-            <div className="h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
-              <div className="flex items-center gap-3 min-w-0 lg:hidden">
-                <button
-                  type="button"
-                  onClick={() => setSidebarOpen((open) => !open)}
-                  aria-label={sidebarOpen ? 'Zamknij menu' : 'Otwórz menu'}
-                  aria-expanded={sidebarOpen}
-                  className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth="2"
-                      d="M4 6h16M4 12h16M4 18h16"
-                    />
-                  </svg>
-                </button>
-                <Link
-                  to="/panel/zamowienia"
-                  className="text-base font-bold text-slate-900 truncate whitespace-nowrap"
-                >
-                  System Apteczny
-                </Link>
-              </div>
-
-              <div className="flex items-center gap-3 ml-auto shrink-0 whitespace-nowrap">
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-rose-600 transition-colors"
-                >
-                  Wyloguj
-                </button>
-                <span className="text-sm font-semibold text-slate-900 pl-1">
-                  {user.imie} {user.nazwisko}
-                </span>
-              </div>
+          <header className="bg-white border-b border-slate-200 sticky top-0 z-30 lg:hidden">
+            <div className="h-16 px-4 sm:px-6 flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setSidebarOpen((open) => !open)}
+                aria-label={sidebarOpen ? 'Zamknij menu' : 'Otwórz menu'}
+                aria-expanded={sidebarOpen}
+                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M4 6h16M4 12h16M4 18h16"
+                  />
+                </svg>
+              </button>
+              <Link
+                to="/panel/zamowienia"
+                className="text-base font-bold text-slate-900 truncate whitespace-nowrap"
+              >
+                System Apteczny
+              </Link>
             </div>
           </header>
 
           <Breadcrumbs />
 
-          <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <main className="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8">
             <Outlet />
           </main>
         </div>

@@ -529,73 +529,76 @@ export const OrderDetailsPage: React.FC = () => {
         </AlertDialog>
       )}
 
-      {!isEmployee && (canPayOrder || zamowienie.status_zamowienia === 'NOWE') && (
-        <div className="flex flex-wrap items-center justify-end gap-2.5">
-          {canPayOrder && (
-            <button
-              type="button"
-              onClick={() => setPaymentModalOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white text-xs font-semibold shadow-sm shadow-teal-600/20 transition-all"
-            >
-              Opłać zamówienie
-            </button>
-          )}
-          {zamowienie.status_zamowienia === 'NOWE' && (
-            <button
-              type="button"
-              disabled={cancelling}
-              onClick={handleClientCancelOrder}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-700 text-xs font-semibold transition-all"
-            >
-              {cancelling ? 'Anulowanie...' : 'Anuluj zamówienie'}
-            </button>
+      {/* Nagłówek zamówienia na szarym tle */}
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-3">
+            <h1 className="text-2xl font-bold text-slate-900">
+              Zamówienie {zamowienie.id_zamowienia}
+            </h1>
+            <OrderStatusBadge status={zamowienie.status_zamowienia} />
+          </div>
+          <p className="text-xs text-slate-500 mt-1">
+            Złożono: {formatDatePl(zamowienie.data_zamowienia)}
+          </p>
+          {isEmployee && (
+            <p className="text-sm text-slate-700 mt-1.5">
+              <span className="text-slate-500">Klient: </span>
+              {klient && klient.id_klienta === zamowienie.id_klienta ? (
+                <>
+                  <span className="font-semibold text-slate-900">
+                    {klient.imie} {klient.nazwisko}
+                  </span>{' '}
+                  <span className="text-slate-500">({klient.email})</span>
+                </>
+              ) : (
+                <span className="font-mono text-xs text-slate-500">
+                  Klient #{zamowienie.id_klienta}
+                </span>
+              )}
+            </p>
           )}
         </div>
-      )}
 
-      {/* Nagłówek zamówienia */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-slate-100">
-          <div>
-            <div className="flex flex-wrap items-center gap-3">
-              <h2 className="text-xl font-bold text-slate-900">
-                Zamówienie {zamowienie.id_zamowienia}
-              </h2>
-              <OrderStatusBadge status={zamowienie.status_zamowienia} />
-            </div>
-            <p className="text-xs text-slate-500 mt-1">
-              Złożono: {formatDatePl(zamowienie.data_zamowienia)}
-            </p>
-            {isEmployee && (
-              <p className="text-sm text-slate-700 mt-1.5">
-                <span className="text-slate-500">Klient: </span>
-                {klient && klient.id_klienta === zamowienie.id_klienta ? (
-                  <>
-                    <span className="font-semibold text-slate-900">
-                      {klient.imie} {klient.nazwisko}
-                    </span>{' '}
-                    <span className="text-slate-500">({klient.email})</span>
-                  </>
-                ) : (
-                  <span className="font-mono text-xs text-slate-500">
-                    Klient #{zamowienie.id_klienta}
-                  </span>
-                )}
-              </p>
-            )}
-          </div>
-
+        <div className="flex flex-col sm:items-end gap-2.5">
           <div className="sm:text-right">
             <span className="text-xs uppercase tracking-wider font-semibold text-slate-400">
               Kwota całkowita
             </span>
-            <p className="text-2xl font-bold text-teal-700">
+            <p className="text-2xl font-bold text-teal-700 tabular-nums">
               {zl(zamowienie.suma_calkowita)}
             </p>
           </div>
-        </div>
 
-        {/* Informacje o adresie, płatności i recepcie */}
+          {!isEmployee &&
+            (canPayOrder || zamowienie.status_zamowienia === 'NOWE') && (
+              <div className="flex flex-wrap items-center gap-2">
+                {canPayOrder && (
+                  <button
+                    type="button"
+                    onClick={() => setPaymentModalOpen(true)}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white text-xs font-semibold shadow-sm shadow-teal-600/20 transition-all"
+                  >
+                    Opłać zamówienie
+                  </button>
+                )}
+                {zamowienie.status_zamowienia === 'NOWE' && (
+                  <button
+                    type="button"
+                    disabled={cancelling}
+                    onClick={handleClientCancelOrder}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-700 text-xs font-semibold transition-all"
+                  >
+                    {cancelling ? 'Anulowanie...' : 'Anuluj zamówienie'}
+                  </button>
+                )}
+              </div>
+            )}
+        </div>
+      </div>
+
+      {/* Informacje o adresie, płatności i recepcie */}
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-6">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-sm">
           <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">

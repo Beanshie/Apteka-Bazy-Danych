@@ -132,11 +132,13 @@ export const EmployeeOrdersPage: React.FC = () => {
   }, [zamowienia, klienciMap, platnosciMap, statusFilter, paymentFilter, query]);
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
-        <h2 className="text-xl font-bold text-slate-900">Zamówienia</h2>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold text-slate-900">Zamówienia</h1>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
+      <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div className="flex flex-wrap items-center gap-3">
           <input
             type="text"
             value={query}

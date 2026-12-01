@@ -133,7 +133,11 @@ export const ProduktyList: React.FC = () => {
   }, [produkty, kategorieMap, query, selectedKategoria, rxFilter, onlyAvailable]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold text-slate-900">Katalog produktów</h1>
+      </div>
+
       {/* Wyszukiwarka i filtry */}
       <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
         <div className="relative">

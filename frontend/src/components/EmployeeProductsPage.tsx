@@ -521,21 +521,22 @@ export const EmployeeProductsPage: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Nagłówek i filtry */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
-        <div className="flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-          <h2 className="text-xl font-bold text-slate-900">Produkty</h2>
+      {/* Nagłówek na szarym tle */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold text-slate-900">Produkty</h1>
 
-          <button
-            type="button"
-            onClick={openCreateForm}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm rounded-xl shadow-sm shadow-teal-600/20 transition-all"
-          >
-            + Dodaj produkt
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={openCreateForm}
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm rounded-xl shadow-sm shadow-teal-600/20 transition-all"
+        >
+          + Dodaj produkt
+        </button>
+      </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
+      {/* Filtry */}
+      <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <div className="flex flex-wrap items-center gap-3">
           <input
             type="text"
             value={query}

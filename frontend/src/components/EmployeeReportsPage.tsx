@@ -347,16 +347,16 @@ export const EmployeeReportsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
-      {/* Nagłówek z filtrem dat i eksportem CSV */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col lg:flex-row gap-4 justify-between items-start lg:items-center">
-        <h2 className="text-xl font-bold text-slate-900">Raporty</h2>
+    <div className="space-y-5">
+      {/* Nagłówek z filtrem dat i eksportem CSV bezpośrednio na szarym tle */}
+      <div className="flex flex-col lg:flex-row gap-4 justify-between items-start lg:items-center">
+        <h1 className="text-2xl font-bold text-slate-900">Raporty</h1>
 
         <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto lg:justify-end">
           <div
             role="group"
             aria-label="Zakres dat raportu"
-            className="inline-flex flex-wrap items-center rounded-xl bg-slate-100 p-1 gap-0.5"
+            className="inline-flex flex-wrap items-center rounded-xl bg-slate-200/70 p-1 gap-0.5"
           >
             {DATE_RANGE_OPTIONS.map((opt) => {
               const active = dateRange === opt.key;
@@ -381,7 +381,7 @@ export const EmployeeReportsPage: React.FC = () => {
             type="button"
             onClick={handleExportCsv}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 text-slate-700 text-xs font-semibold transition-all whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 text-slate-700 text-xs font-semibold shadow-xs transition-all whitespace-nowrap"
           >
             Eksportuj CSV
           </button>

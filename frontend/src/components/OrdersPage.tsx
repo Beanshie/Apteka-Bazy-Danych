@@ -104,9 +104,9 @@ export const OrdersPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80">
-        <h2 className="text-xl font-bold text-slate-900">Moje zamówienia</h2>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold text-slate-900">Moje zamówienia</h1>
       </div>
 
       {confirmationMessage && !bannerDismissed && (

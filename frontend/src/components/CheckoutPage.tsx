@@ -500,8 +500,8 @@ export const CheckoutPage: React.FC = () => {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h2 className="text-xl font-bold text-slate-900">Finalizacja zamówienia</h2>
-            <p className="text-xs text-slate-500">
+            <h1 className="text-2xl font-bold text-slate-900">Finalizacja zamówienia</h1>
+            <p className="text-xs text-slate-500 mt-0.5">
               Klient: {user.imie} {user.nazwisko} ({user.identyfikator})
             </p>
           </div>
