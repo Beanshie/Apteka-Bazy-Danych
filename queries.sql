@@ -1,4 +1,5 @@
 -- ---------------- 1. Zapytanie - Ranking najlepszych klientów ----------------
+CREATE OR REPLACE VIEW v_ranking_klientow AS
 SELECT
     k.id_klienta,
     CONCAT(k.imie, ' ', k.nazwisko) AS klient,
@@ -13,6 +14,7 @@ GROUP BY k.id_klienta, k.imie, k.nazwisko, k.email
 ORDER BY laczna_wartosc_zakupow DESC;
 
 -- ---------------- 2. Zapytanie - Analiza sprzedaży według kategorii ----------------
+CREATE OR REPLACE VIEW v_sprzedaz_wg_kategorii AS
 SELECT
     kat.nazwa_kategorii,
     COUNT(DISTINCT sz.id_zamowienia) AS liczba_zamowien,
@@ -28,6 +30,7 @@ HAVING SUM(sz.ilosc * sz.cena_jednostkowa) > 0
 ORDER BY laczny_przychod DESC;
 
 -- ---------------- 3. Zapytanie - Produkty droższe niż średnia w swojej kategorii ----------------
+CREATE OR REPLACE VIEW v_produkty_drozsze_od_sredniej AS
 SELECT
     p.id_produktu,
     p.nazwa_produktu,
@@ -50,6 +53,7 @@ WHERE p.cena > (
 ORDER BY kat.nazwa_kategorii, p.cena DESC;
 
 -- ---------------- 4. Zapytanie - Raport zamówień z lekami na receptę (Rx) ----------------
+CREATE OR REPLACE VIEW v_zamowienia_rx AS
 SELECT
     z.id_zamowienia,
     z.data_zamowienia,
@@ -71,6 +75,7 @@ WHERE p.wymaga_recepty = 1
 ORDER BY z.data_zamowienia DESC;
 
 -- ---------------- 5. Zapytanie - Produkty, które nie były jeszcze zamówione ----------------
+CREATE OR REPLACE VIEW v_niezamawiane_produkty AS
 SELECT
     p.id_produktu,
     p.nazwa_produktu,
@@ -87,7 +92,7 @@ WHERE NOT EXISTS (
 )
 ORDER BY wartosc_magazynowa DESC;
 
--- ---------------- 6. Widoki - Katalog produktów i podsumowanie zamówień ----------------
+-- ---------------- 6. Katalog produktów i podsumowanie zamówień ----------------
 CREATE OR REPLACE VIEW v_katalog_produktow AS
 SELECT
     p.id_produktu,
