@@ -10,7 +10,14 @@ import { RxBadge, StockBadge } from './Badges';
 import { CategoryIcon } from './CategoryIcon';
 import { zl } from '../utils/format';
 
-type RxFilter = 'all' | 'rx' | 'otc';
+type RxFilter = 'all' | 'otc' | 'rx';
+type SortOption = 'default' | 'price_asc' | 'price_desc';
+
+const RX_FILTER_OPTIONS: { value: RxFilter; label: string }[] = [
+  { value: 'all', label: 'Wszystkie' },
+  { value: 'otc', label: 'OTC' },
+  { value: 'rx', label: 'Rx' },
+];
 
 export const ProduktyList: React.FC = () => {
   const { items, add } = useCart();
@@ -24,6 +31,7 @@ export const ProduktyList: React.FC = () => {
   const [selectedKategoria, setSelectedKategoria] = useState<string>('');
   const [rxFilter, setRxFilter] = useState<RxFilter>('all');
   const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>('default');
   const [addedIds, setAddedIds] = useState<Record<number, boolean>>({});
   const timersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
@@ -67,6 +75,19 @@ export const ProduktyList: React.FC = () => {
     return map;
   }, [kategorie]);
 
+  const availableKategorie = useMemo(() => {
+    const presentIds = new Set(produkty.map((p) => p.id_kategorii));
+    const seen = new Set<number>();
+    const list: Kategoria[] = [];
+    for (const k of kategorie) {
+      if (presentIds.has(k.id_kategorii) && !seen.has(k.id_kategorii)) {
+        seen.add(k.id_kategorii);
+        list.push(k);
+      }
+    }
+    return list;
+  }, [produkty, kategorie]);
+
   const cartQtyMap = useMemo(() => {
     const map: Record<number, number> = {};
     for (const item of items) {
@@ -95,20 +116,22 @@ export const ProduktyList: React.FC = () => {
     query.trim() !== '' ||
     selectedKategoria !== '' ||
     rxFilter !== 'all' ||
-    onlyAvailable;
+    onlyAvailable ||
+    sortBy !== 'default';
 
   const clearFilters = () => {
     setQuery('');
     setSelectedKategoria('');
     setRxFilter('all');
     setOnlyAvailable(false);
+    setSortBy('default');
   };
 
   const filtered = useMemo(() => {
     const q = query.toLowerCase().trim();
     const kategoriaId = selectedKategoria ? Number(selectedKategoria) : null;
 
-    return produkty.filter((p) => {
+    const list = produkty.filter((p) => {
       if (q) {
         const kat = kategorieMap[p.id_kategorii];
         const katText = `${kat?.nazwa_kategorii ?? ''} ${kat?.opis ?? ''}`.toLowerCase();
@@ -130,80 +153,149 @@ export const ProduktyList: React.FC = () => {
       }
       return true;
     });
-  }, [produkty, kategorieMap, query, selectedKategoria, rxFilter, onlyAvailable]);
+
+    if (sortBy === 'price_asc') {
+      return [...list].sort((a, b) => Number(a.cena) - Number(b.cena));
+    }
+    if (sortBy === 'price_desc') {
+      return [...list].sort((a, b) => Number(b.cena) - Number(a.cena));
+    }
+    return list;
+  }, [produkty, kategorieMap, query, selectedKategoria, rxFilter, onlyAvailable, sortBy]);
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold text-slate-900">Katalog produktów</h1>
+        {!loading && (
+          <span className="text-xs text-slate-500">
+            Wyświetlono {filtered.length} z {produkty.length}
+          </span>
+        )}
       </div>
 
       {/* Wyszukiwarka i filtry */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 space-y-4">
-        <div className="relative">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
+      <div className="space-y-3 mb-6">
+        {/* Wiersz 1: wyszukiwarka + sortowanie */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="relative flex-1 w-full sm:max-w-md">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                />
+              </svg>
+            </div>
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Szukaj produktu po nazwie..."
+              className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all placeholder:text-slate-400"
+            />
           </div>
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Szukaj produktu po nazwie..."
-            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all placeholder:text-slate-400"
-          />
+
+          <select
+            aria-label="Sortuj produkty"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            className="w-full sm:w-auto px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all cursor-pointer"
+          >
+            <option value="default">Sortuj: Domyślnie</option>
+            <option value="price_asc">Cena: rosnąco</option>
+            <option value="price_desc">Cena: malejąco</option>
+          </select>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 pt-3 border-t border-slate-100">
-          <select
+        {/* Wiersz 2: pigułki kategorii + przełącznik OTC/Rx + Tylko dostępne + Wyczyść filtry */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
             aria-label="Filtruj według kategorii"
-            value={selectedKategoria}
-            onChange={(e) => setSelectedKategoria(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            className="flex flex-wrap items-center gap-2"
           >
-            <option value="">Wszystkie kategorie</option>
-            {kategorie.map((k) => (
-              <option key={k.id_kategorii} value={k.id_kategorii}>
-                {k.nazwa_kategorii}
-              </option>
-            ))}
-          </select>
-
-          <select
-            aria-label="Filtruj według typu recepty"
-            value={rxFilter}
-            onChange={(e) => setRxFilter(e.target.value as RxFilter)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
-          >
-            <option value="all">Wszystkie (Rx i OTC)</option>
-            <option value="rx">Na receptę (Rx)</option>
-            <option value="otc">Bez recepty (OTC)</option>
-          </select>
-
-          <label className="inline-flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={onlyAvailable}
-              onChange={(e) => setOnlyAvailable(e.target.checked)}
-              className="accent-teal-600 rounded"
-            />
-            <span>Tylko dostępne</span>
-          </label>
-
-          {hasActiveFilters && (
             <button
               type="button"
-              onClick={clearFilters}
-              className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-rose-600 rounded-xl border border-slate-200 hover:bg-slate-50 transition-all"
+              aria-pressed={selectedKategoria === ''}
+              onClick={() => setSelectedKategoria('')}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium border transition-colors cursor-pointer ${
+                selectedKategoria === ''
+                  ? 'bg-teal-600 text-white border-teal-600'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
             >
-              Wyczyść filtry
+              Wszystkie
             </button>
-          )}
+            {availableKategorie.map((k) => {
+              const value = String(k.id_kategorii);
+              const isActive = selectedKategoria === value;
+              return (
+                <button
+                  key={k.id_kategorii}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setSelectedKategoria(value)}
+                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium border transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-teal-600 text-white border-teal-600'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {k.nazwa_kategorii}
+                </button>
+              );
+            })}
+          </div>
 
-          <span className="ml-auto text-xs text-slate-400">
-            Wyświetlono {filtered.length} z {produkty.length}
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              role="group"
+              aria-label="Filtruj według typu recepty"
+              className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5"
+            >
+              {RX_FILTER_OPTIONS.map((option) => {
+                const isActive = rxFilter === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setRxFilter(option.value)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-teal-600 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={onlyAvailable}
+                onChange={(e) => setOnlyAvailable(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 accent-teal-600 cursor-pointer"
+              />
+              <span>Tylko dostępne</span>
+            </label>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+              >
+                Wyczyść filtry
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

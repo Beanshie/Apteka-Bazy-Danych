@@ -611,9 +611,6 @@ export const CheckoutPage: React.FC = () => {
                     <p className="text-sm font-semibold text-slate-900">
                       Odbiorę całe zamówienie osobiście w aptece
                     </p>
-                    <p className="text-xs text-slate-500">
-                      Jedno zamówienie obejmujące wszystkie produkty (0,00 zł).
-                    </p>
                   </div>
                 </label>
 
@@ -634,9 +631,6 @@ export const CheckoutPage: React.FC = () => {
                   <div>
                     <p className="text-sm font-semibold text-slate-900">
                       Leki na receptę odbiorę w aptece, a pozostałe produkty chcę z dostawą
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Utworzymy dwa osobne zamówienia: jedno dla leków Rx ({rxItems.length} poz.) i drugie z dostawą dla produktów bez recepty ({otcItems.length} poz.).
                     </p>
                   </div>
                 </label>
