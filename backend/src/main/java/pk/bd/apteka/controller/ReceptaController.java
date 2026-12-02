@@ -11,21 +11,24 @@ import org.springframework.web.bind.annotation.RestController;
 import pk.bd.apteka.api.ReceptaApi;
 import pk.bd.apteka.dto.*;
 import pk.bd.apteka.service.*;
+import pk.bd.apteka.security.CurrentActor;
 
 @RestController
 public class ReceptaController implements ReceptaApi {
     private static final Logger LOGGER = LoggerFactory.getLogger(ReceptaController.class);
 
     private final ReceptaService service;
+    private final CurrentActor actors;
 
-    public ReceptaController(ReceptaService service) {
+    public ReceptaController(ReceptaService service, CurrentActor actors) {
         this.service = service;
+        this.actors = actors;
     }
 
     @Override
     public ResponseEntity<Recepta> createRecepta(ReceptaCreate receptaCreate) {
         try {
-            return ResponseEntity.status(201).body(service.create(receptaCreate));
+            return ResponseEntity.status(201).body(service.create(receptaCreate, actors.get()));
 
         } catch (NoSuchElementException error) {
             return ResponseEntity.notFound().build();
@@ -42,7 +45,7 @@ public class ReceptaController implements ReceptaApi {
     @Override
     public ResponseEntity<Void> deleteRecepta(Integer idRecepty) {
         try {
-            service.delete(idRecepty);
+            service.delete(idRecepty, actors.get());
             return ResponseEntity.noContent().build();
 
         } catch (NoSuchElementException error) {
@@ -60,7 +63,7 @@ public class ReceptaController implements ReceptaApi {
     @Override
     public ResponseEntity<Recepta> getRecepta(Integer idRecepty) {
         try {
-            return ResponseEntity.ok(service.get(idRecepty));
+            return ResponseEntity.ok(service.get(idRecepty, actors.get()));
 
         } catch (NoSuchElementException error) {
             return ResponseEntity.notFound().build();
@@ -78,7 +81,7 @@ public class ReceptaController implements ReceptaApi {
     public ResponseEntity<List<Recepta>> listRecepta(
             Integer idKlienta, String kodRecepty, String statusRecepty) {
         try {
-            return ResponseEntity.ok(service.list(idKlienta, kodRecepty, statusRecepty));
+            return ResponseEntity.ok(service.list(idKlienta, kodRecepty, statusRecepty, actors.get()));
 
         } catch (NoSuchElementException error) {
             return ResponseEntity.notFound().build();
@@ -95,7 +98,7 @@ public class ReceptaController implements ReceptaApi {
     @Override
     public ResponseEntity<Recepta> updateRecepta(Integer idRecepty, ReceptaUpdate receptaUpdate) {
         try {
-            return ResponseEntity.ok(service.update(idRecepty, receptaUpdate));
+            return ResponseEntity.ok(service.update(idRecepty, receptaUpdate, actors.get()));
 
         } catch (NoSuchElementException error) {
             return ResponseEntity.notFound().build();

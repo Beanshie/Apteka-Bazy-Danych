@@ -1,7 +1,13 @@
 package pk.bd.apteka.config;
 
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeIn;
+import io.swagger.v3.oas.annotations.enums.SecuritySchemeType;
+import io.swagger.v3.oas.annotations.security.SecurityScheme;
 import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.util.List;
+import java.util.function.Supplier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -27,9 +33,18 @@ import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfLogoutHandler;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.CsrfTokenRequestHandler;
+import org.springframework.security.web.csrf.XorCsrfTokenRequestAttributeHandler;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.savedrequest.NullRequestCache;
+import pk.bd.apteka.security.AccountRefreshFilter;
+import pk.bd.apteka.security.PublicEndpoints;
+import pk.bd.apteka.service.AuthService;
 
 @Configuration
+@SecurityScheme(name = "sessionCookie", type = SecuritySchemeType.APIKEY,
+    in = SecuritySchemeIn.COOKIE, paramName = "JSESSIONID")
 public class SecurityConfig {
   @Bean
   PasswordEncoder passwordEncoder() {
@@ -74,19 +89,42 @@ public class SecurityConfig {
 
   @Bean
   SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityContextRepository contexts,
-      CsrfTokenRepository csrf) throws Exception {
+      CsrfTokenRepository csrf, AuthService accounts, LogoutHandler sessionLogoutHandler) throws Exception {
+    var maskedTokens = new XorCsrfTokenRequestAttributeHandler();
+    var headerOnly = new CsrfTokenRequestHandler() {
+      @Override
+      public void handle(HttpServletRequest request, HttpServletResponse response, Supplier<CsrfToken> token) {
+        maskedTokens.handle(request, response, token);
+      }
+
+      @Override
+      public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken token) {
+        return request.getHeader(token.getHeaderName()) == null
+            ? null : maskedTokens.resolveCsrfTokenValue(request, token);
+      }
+    };
     return http
         .cors(cors -> {})
-        .csrf(config -> config.csrfTokenRepository(csrf).requireCsrfProtectionMatcher(request ->
-            HttpMethod.POST.matches(request.getMethod())
-                && ("/auth/login".equals(request.getServletPath())
-                    || "/auth/logout".equals(request.getServletPath()))))
+        .csrf(config -> config.csrfTokenRepository(csrf).csrfTokenRequestHandler(headerOnly))
         .securityContext(config -> config.securityContextRepository(contexts))
         .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
         .requestCache(config -> config.requestCache(new NullRequestCache()))
         .authorizeHttpRequests(config -> config
+            .requestMatchers(PublicEndpoints::matches).permitAll()
             .requestMatchers(HttpMethod.GET, "/auth/me").authenticated()
-            .anyRequest().permitAll())
+            .requestMatchers("/pracownicy", "/pracownicy/**").hasRole("ADMIN")
+            .requestMatchers(HttpMethod.GET, "/dostawcy", "/dostawcy/*")
+                .hasAnyRole("FARMACEUTA", "KIEROWNIK", "ADMIN")
+            .requestMatchers("/produkty", "/produkty/*", "/kategorie", "/kategorie/*", "/dostawcy", "/dostawcy/*")
+                .hasAnyRole("KIEROWNIK", "ADMIN")
+            .requestMatchers(HttpMethod.GET, "/platnosci", "/platnosci/*")
+                .hasAnyRole("KLIENT", "FARMACEUTA", "KIEROWNIK", "ADMIN")
+            .requestMatchers("/platnosci", "/platnosci/*").hasAnyRole("FARMACEUTA", "KIEROWNIK", "ADMIN")
+            .requestMatchers("/klienci", "/klienci/*", "/adresy", "/adresy/*", "/recepty", "/recepty/*",
+                "/zamowienia", "/zamowienia/*", "/zamowienia/*/pozycje", "/zamowienia/*/pozycje/*")
+                .hasAnyRole("KLIENT", "FARMACEUTA", "KIEROWNIK", "ADMIN")
+            .anyRequest().denyAll())
+        .addFilterBefore(new AccountRefreshFilter(accounts, contexts, sessionLogoutHandler), AuthorizationFilter.class)
         .exceptionHandling(config -> config
             .authenticationEntryPoint((request, response, error) -> response.setStatus(401))
             .accessDeniedHandler((request, response, error) -> response.setStatus(403)))

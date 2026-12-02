@@ -1,5 +1,7 @@
 package pk.bd.apteka;
 
+import static pk.bd.apteka.TestActors.ADMIN;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
@@ -55,17 +57,17 @@ class ServiceCleanupTest {
         new PracownikCreate("cleanup-" + UUID.randomUUID(), "secret", "Jan", "Nowak"));
     product = products.create(
         new ProduktCreate(1, 1, "Cleanup product", BigDecimal.TEN).stanMagazynowy(10));
-    prescription = prescriptions.create(new ReceptaCreate(1, "cleanup", "12345678901"));
-    order = orders.create(new ZamowienieCreate(1, 1));
+    prescription = prescriptions.create(new ReceptaCreate(1, "cleanup", "12345678901"), ADMIN);
+    order = orders.create(new ZamowienieCreate(1, 1), ADMIN);
     payment = payments.create(
-        new PlatnoscCreate(order.getIdZamowienia(), "KARTA").statusPlatnosci(null));
+        new PlatnoscCreate(order.getIdZamowienia(), "KARTA").statusPlatnosci(null), ADMIN);
   }
 
   @AfterEach
   void deleteResources() {
-    if (payment != null) payments.delete(payment.getIdPlatnosci());
-    if (order != null) orders.delete(order.getIdZamowienia());
-    if (prescription != null) prescriptions.delete(prescription.getIdRecepty());
+    if (payment != null) payments.delete(payment.getIdPlatnosci(), ADMIN);
+    if (order != null) orders.delete(order.getIdZamowienia(), ADMIN);
+    if (prescription != null) prescriptions.delete(prescription.getIdRecepty(), ADMIN);
     if (product != null) products.delete(product.getIdProduktu());
     if (employee != null) employees.delete(employee.getIdPracownika());
   }
@@ -130,8 +132,8 @@ class ServiceCleanupTest {
     var before = databaseState();
     assertEquals(employee, employees.update(employee.getIdPracownika(), employeeUpdate()));
     assertEquals(product, products.update(product.getIdProduktu(), productUpdate()));
-    assertEquals(prescription, prescriptions.update(prescription.getIdRecepty(), prescriptionUpdate()));
-    assertEquals(payment, payments.update(payment.getIdPlatnosci(), paymentUpdate()));
+    assertEquals(prescription, prescriptions.update(prescription.getIdRecepty(), prescriptionUpdate(), ADMIN));
+    assertEquals(payment, payments.update(payment.getIdPlatnosci(), paymentUpdate(), ADMIN));
     assertEquals(before, databaseState());
   }
 
@@ -142,11 +144,11 @@ class ServiceCleanupTest {
     assertRejected(NoSuchElementException.class,
         () -> products.update(Integer.MAX_VALUE, productUpdate()));
     assertRejected(NoSuchElementException.class,
-        () -> prescriptions.update(Integer.MAX_VALUE, prescriptionUpdate()));
+        () -> prescriptions.update(Integer.MAX_VALUE, prescriptionUpdate(), ADMIN));
     assertRejected(NoSuchElementException.class,
-        () -> payments.update(Integer.MAX_VALUE, paymentUpdate()));
+        () -> payments.update(Integer.MAX_VALUE, paymentUpdate(), ADMIN));
     assertRejected(NoSuchElementException.class,
-        () -> prescriptions.update(prescription.getIdRecepty(), prescriptionUpdate().idKlienta(2)));
+        () -> prescriptions.update(prescription.getIdRecepty(), prescriptionUpdate().idKlienta(2), ADMIN));
   }
 
   @Test
@@ -172,32 +174,32 @@ class ServiceCleanupTest {
     assertNull(payment.getDataPlatnosci());
     var timestamp = OffsetDateTime.parse("2026-11-17T12:30:00+02:00");
     var updated = payments.update(payment.getIdPlatnosci(), paymentUpdate()
-        .statusPlatnosci(PlatnoscUpdate.StatusPlatnosciEnum.OPLACONA).dataPlatnosci(timestamp));
+        .statusPlatnosci(PlatnoscUpdate.StatusPlatnosciEnum.OPLACONA).dataPlatnosci(timestamp), ADMIN);
     assertEquals(timestamp.withOffsetSameInstant(ZoneOffset.UTC), updated.getDataPlatnosci());
     assertEquals(Platnosc.StatusPlatnosciEnum.OPLACONA, updated.getStatusPlatnosci());
-    assertEquals(updated, payments.get(payment.getIdPlatnosci()));
-    assertEquals(List.of(updated), payments.list(order.getIdZamowienia()));
+    assertEquals(updated, payments.get(payment.getIdPlatnosci(), ADMIN));
+    assertEquals(List.of(updated), payments.list(order.getIdZamowienia(), ADMIN));
 
-    var cleared = payments.update(payment.getIdPlatnosci(), paymentUpdate().dataPlatnosci(null));
+    var cleared = payments.update(payment.getIdPlatnosci(), paymentUpdate().dataPlatnosci(null), ADMIN);
     assertNull(cleared.getDataPlatnosci());
-    assertEquals(List.of(cleared), payments.list(order.getIdZamowienia()));
+    assertEquals(List.of(cleared), payments.list(order.getIdZamowienia(), ADMIN));
   }
 
   @Test
   void paymentCanMoveToAnotherOrderButCannotDuplicateAnExistingPayment() {
     var otherOrder = orders.create(
-        new ZamowienieCreate(1, 1));
+        new ZamowienieCreate(1, 1), ADMIN);
     try {
       var moved = payments.update(payment.getIdPlatnosci(),
-          paymentUpdate().idZamowienia(otherOrder.getIdZamowienia()));
+          paymentUpdate().idZamowienia(otherOrder.getIdZamowienia()), ADMIN);
       assertEquals(otherOrder.getIdZamowienia(), moved.getIdZamowienia());
-      assertTrue(payments.list(order.getIdZamowienia()).isEmpty());
-      assertEquals(List.of(moved), payments.list(otherOrder.getIdZamowienia()));
+      assertTrue(payments.list(order.getIdZamowienia(), ADMIN).isEmpty());
+      assertEquals(List.of(moved), payments.list(otherOrder.getIdZamowienia(), ADMIN));
       assertRejected(DataIntegrityViolationException.class,
-          () -> payments.update(payment.getIdPlatnosci(), paymentUpdate().idZamowienia(1)));
+          () -> payments.update(payment.getIdPlatnosci(), paymentUpdate().idZamowienia(1), ADMIN));
     } finally {
-      payments.delete(payment.getIdPlatnosci());
-      orders.delete(otherOrder.getIdZamowienia());
+      payments.delete(payment.getIdPlatnosci(), ADMIN);
+      orders.delete(otherOrder.getIdZamowienia(), ADMIN);
     }
   }
 
@@ -207,10 +209,10 @@ class ServiceCleanupTest {
         () -> employees.update(employee.getIdPracownika(), employeeUpdate().imie("Changed").rola(null)));
     assertRejected(DataIntegrityViolationException.class,
         () -> prescriptions.update(prescription.getIdRecepty(),
-            prescriptionUpdate().kodRecepty("changed").statusRecepty(null)));
+            prescriptionUpdate().kodRecepty("changed").statusRecepty(null), ADMIN));
     assertRejected(DataIntegrityViolationException.class,
         () -> payments.update(payment.getIdPlatnosci(),
-            paymentUpdate().metodaPlatnosci("Changed").statusPlatnosci(null)));
+            paymentUpdate().metodaPlatnosci("Changed").statusPlatnosci(null), ADMIN));
   }
 
   @Test
@@ -228,9 +230,9 @@ class ServiceCleanupTest {
     assertRejected(DataIntegrityViolationException.class,
         () -> employees.update(employee.getIdPracownika(), employeeUpdate().login("admin_apteka")));
     assertRejected(DataIntegrityViolationException.class,
-        () -> prescriptions.update(prescription.getIdRecepty(), prescriptionUpdate().kodRecepty(null)));
+        () -> prescriptions.update(prescription.getIdRecepty(), prescriptionUpdate().kodRecepty(null), ADMIN));
     assertRejected(DataIntegrityViolationException.class,
-        () -> payments.update(payment.getIdPlatnosci(), paymentUpdate().metodaPlatnosci(null)));
+        () -> payments.update(payment.getIdPlatnosci(), paymentUpdate().metodaPlatnosci(null), ADMIN));
   }
 
   @Test
@@ -242,14 +244,14 @@ class ServiceCleanupTest {
             .email("j.kowalski@example.com").haslo("secret")),
         () -> employees.create(new PracownikCreate(employee.getLogin(), "secret", "Jan", "Nowak")),
         () -> addresses.create(
-            new AdresKlientaCreate(Integer.MAX_VALUE, "Testowa", "1", "00-001", "Warszawa")),
+            new AdresKlientaCreate(Integer.MAX_VALUE, "Testowa", "1", "00-001", "Warszawa"), ADMIN),
         () -> products.create(new ProduktCreate(Integer.MAX_VALUE, 1, "Missing category", BigDecimal.ONE)),
         () -> products.create(new ProduktCreate(1, Integer.MAX_VALUE, "Missing supplier", BigDecimal.ONE)),
-        () -> prescriptions.create(new ReceptaCreate(Integer.MAX_VALUE, "missing", "12345678901")),
-        () -> payments.create(new PlatnoscCreate(Integer.MAX_VALUE, "KARTA")),
-        () -> payments.create(new PlatnoscCreate(order.getIdZamowienia(), "KARTA")),
-        () -> orders.create(new ZamowienieCreate(Integer.MAX_VALUE, 1)),
-        () -> items.create(new SzczegolZamowieniaCreate(2).ilosc(0), order.getIdZamowienia()));
+        () -> prescriptions.create(new ReceptaCreate(Integer.MAX_VALUE, "missing", "12345678901"), ADMIN),
+        () -> payments.create(new PlatnoscCreate(Integer.MAX_VALUE, "KARTA"), ADMIN),
+        () -> payments.create(new PlatnoscCreate(order.getIdZamowienia(), "KARTA"), ADMIN),
+        () -> orders.create(new ZamowienieCreate(Integer.MAX_VALUE, 1), ADMIN),
+        () -> items.create(new SzczegolZamowieniaCreate(2).ilosc(0), order.getIdZamowienia(), ADMIN));
     for (var create : invalidCreates) {
       var before = databaseState();
       var error = assertThrows(IllegalArgumentException.class, create::run);
@@ -267,16 +269,16 @@ class ServiceCleanupTest {
         () -> products.update(product.getIdProduktu(), productUpdate().idDostawcy(Integer.MAX_VALUE)));
     assertRejected(NoSuchElementException.class,
         () -> prescriptions.update(prescription.getIdRecepty(),
-            prescriptionUpdate().idKlienta(Integer.MAX_VALUE)));
+            prescriptionUpdate().idKlienta(Integer.MAX_VALUE), ADMIN));
     assertRejected(NoSuchElementException.class,
-        () -> payments.update(payment.getIdPlatnosci(), paymentUpdate().idZamowienia(Integer.MAX_VALUE)));
+        () -> payments.update(payment.getIdPlatnosci(), paymentUpdate().idZamowienia(Integer.MAX_VALUE), ADMIN));
     assertRejected(IllegalArgumentException.class, () -> employees.update(employee.getIdPracownika(), null));
     assertRejected(IllegalArgumentException.class, () -> products.update(product.getIdProduktu(), null));
-    assertRejected(IllegalArgumentException.class, () -> prescriptions.update(prescription.getIdRecepty(), null));
-    assertRejected(IllegalArgumentException.class, () -> payments.update(payment.getIdPlatnosci(), null));
+    assertRejected(IllegalArgumentException.class, () -> prescriptions.update(prescription.getIdRecepty(), null, ADMIN));
+    assertRejected(IllegalArgumentException.class, () -> payments.update(payment.getIdPlatnosci(), null, ADMIN));
     assertRejected(IllegalArgumentException.class, () -> employees.update(0, employeeUpdate()));
     assertRejected(IllegalArgumentException.class, () -> products.update(0, productUpdate()));
-    assertRejected(IllegalArgumentException.class, () -> prescriptions.update(0, prescriptionUpdate()));
-    assertRejected(IllegalArgumentException.class, () -> payments.update(0, paymentUpdate()));
+    assertRejected(IllegalArgumentException.class, () -> prescriptions.update(0, prescriptionUpdate(), ADMIN));
+    assertRejected(IllegalArgumentException.class, () -> payments.update(0, paymentUpdate(), ADMIN));
   }
 }

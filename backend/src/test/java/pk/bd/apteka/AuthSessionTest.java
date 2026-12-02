@@ -1,5 +1,7 @@
 package pk.bd.apteka;
 
+import static pk.bd.apteka.TestActors.ADMIN;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.net.CookieManager;
@@ -66,7 +68,7 @@ class AuthSessionTest {
 
   @AfterEach
   void cleanup() {
-    if (customer != null) customers.delete(customer.getIdKlienta());
+    if (customer != null) customers.delete(customer.getIdKlienta(), ADMIN);
     if (employee != null) employees.delete(employee.getIdPracownika());
     browser.close();
   }
@@ -216,7 +218,7 @@ class AuthSessionTest {
   @Test
   void deletedCustomersAndDeactivatedOrDeletedEmployeesLoseSessions() throws Exception {
     assertEquals(200, login("KLIENT", customer.getEmail(), "secret").statusCode());
-    customers.delete(customer.getIdKlienta());
+    customers.delete(customer.getIdKlienta(), ADMIN);
     assertEquals(401, send("GET", "/auth/me", null, null).statusCode());
     assertEquals(200, login("PRACOWNIK", employee.getLogin(), "secret").statusCode());
     jdbc.update("UPDATE Pracownik SET aktywny=FALSE WHERE id_pracownika=?", employee.getIdPracownika());
@@ -290,17 +292,12 @@ class AuthSessionTest {
   }
 
   @Test
-  void existingCrudRemainsAccessibleWithoutAuthenticationOrCsrf() throws Exception {
+  void catalogReadsRemainPublicButWritesRequireCsrfAndPermission() throws Exception {
     assertEquals(200, send("GET", "/produkty", null, null).statusCode());
-    var created = send("POST", "/kategorie", json.writeValueAsString(Map.of(
-        "nazwa_kategorii", "session-" + UUID.randomUUID(), "opis", "before")), null);
-    assertEquals(201, created.statusCode());
-    int id = json.readTree(created.body()).get("id_kategorii").asInt();
-    try {
-      assertEquals(200, send("PUT", "/kategorie/" + id, json.writeValueAsString(Map.of(
-          "nazwa_kategorii", "updated-" + id, "opis", "after")), null).statusCode());
-    } finally {
-      assertEquals(204, send("DELETE", "/kategorie/" + id, null, null).statusCode());
-    }
+    String body = json.writeValueAsString(Map.of("nazwa_kategorii", "session-" + UUID.randomUUID()));
+    assertEquals(403, send("POST", "/kategorie", body, null).statusCode());
+    assertEquals(401, send("POST", "/kategorie", body, token()).statusCode());
+    assertEquals(200, login("KLIENT", customer.getEmail(), "secret").statusCode());
+    assertEquals(403, send("POST", "/kategorie", body, token()).statusCode());
   }
 }

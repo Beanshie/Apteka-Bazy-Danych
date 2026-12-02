@@ -11,21 +11,24 @@ import org.springframework.web.bind.annotation.RestController;
 import pk.bd.apteka.api.PlatnoscApi;
 import pk.bd.apteka.dto.*;
 import pk.bd.apteka.service.*;
+import pk.bd.apteka.security.CurrentActor;
 
 @RestController
 public class PlatnoscController implements PlatnoscApi {
     private static final Logger LOGGER = LoggerFactory.getLogger(PlatnoscController.class);
 
     private final PlatnoscService service;
+    private final CurrentActor actors;
 
-    public PlatnoscController(PlatnoscService service) {
+    public PlatnoscController(PlatnoscService service, CurrentActor actors) {
         this.service = service;
+        this.actors = actors;
     }
 
     @Override
     public ResponseEntity<Platnosc> createPlatnosc(PlatnoscCreate platnoscCreate) {
         try {
-            return ResponseEntity.status(201).body(service.create(platnoscCreate));
+            return ResponseEntity.status(201).body(service.create(platnoscCreate, actors.get()));
 
         } catch (NoSuchElementException error) {
             return ResponseEntity.notFound().build();
@@ -42,7 +45,7 @@ public class PlatnoscController implements PlatnoscApi {
     @Override
     public ResponseEntity<Void> deletePlatnosc(Integer idPlatnosci) {
         try {
-            service.delete(idPlatnosci);
+            service.delete(idPlatnosci, actors.get());
             return ResponseEntity.noContent().build();
 
         } catch (NoSuchElementException error) {
@@ -60,7 +63,7 @@ public class PlatnoscController implements PlatnoscApi {
     @Override
     public ResponseEntity<Platnosc> getPlatnosc(Integer idPlatnosci) {
         try {
-            return ResponseEntity.ok(service.get(idPlatnosci));
+            return ResponseEntity.ok(service.get(idPlatnosci, actors.get()));
 
         } catch (NoSuchElementException error) {
             return ResponseEntity.notFound().build();
@@ -77,7 +80,7 @@ public class PlatnoscController implements PlatnoscApi {
     @Override
     public ResponseEntity<List<Platnosc>> listPlatnosc(Integer idZamowienia) {
         try {
-            return ResponseEntity.ok(service.list(idZamowienia));
+            return ResponseEntity.ok(service.list(idZamowienia, actors.get()));
 
         } catch (NoSuchElementException error) {
             return ResponseEntity.notFound().build();
@@ -95,7 +98,7 @@ public class PlatnoscController implements PlatnoscApi {
     public ResponseEntity<Platnosc> updatePlatnosc(
             Integer idPlatnosci, PlatnoscUpdate platnoscUpdate) {
         try {
-            return ResponseEntity.ok(service.update(idPlatnosci, platnoscUpdate));
+            return ResponseEntity.ok(service.update(idPlatnosci, platnoscUpdate, actors.get()));
 
         } catch (NoSuchElementException error) {
             return ResponseEntity.notFound().build();

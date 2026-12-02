@@ -115,6 +115,8 @@
 					<apiPackage>pk.bd.apteka.api</apiPackage>
 					<modelPackage>pk.bd.apteka.dto</modelPackage>
 					<configOptions>
+						<!-- CSRF headers are enforced by the security filter, not controller arguments. -->
+						<implicitHeaders>true</implicitHeaders>
 						<interfaceOnly>true</interfaceOnly>
 						<containerDefaultToNull>true</containerDefaultToNull>
 						<useTags>true</useTags>

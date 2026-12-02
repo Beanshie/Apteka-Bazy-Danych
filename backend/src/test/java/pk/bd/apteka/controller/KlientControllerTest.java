@@ -1,5 +1,7 @@
 package pk.bd.apteka.controller;
 
+import static pk.bd.apteka.TestActors.ADMIN;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
@@ -12,14 +14,14 @@ class KlientControllerTest {
   @Test
   void successfulCrudReturnsExpectedStatusesAndBodies() {
     var service = mock(KlientService.class);
-    var controller = new KlientController(service);
+    var controller = new KlientController(service, pk.bd.apteka.TestActors.currentAdmin());
     var client = new Klient().idKlienta(7);
     var create = new KlientCreate();
     var update = new KlientUpdate();
     when(service.create(create)).thenReturn(client);
-    when(service.get(7)).thenReturn(client);
-    when(service.update(7, update)).thenReturn(client);
-    when(service.list()).thenReturn(List.of(client));
+    when(service.get(7, ADMIN)).thenReturn(client);
+    when(service.update(7, update, ADMIN)).thenReturn(client);
+    when(service.list(ADMIN)).thenReturn(List.of(client));
 
     var created = controller.createKlient(create);
     assertEquals(201, created.getStatusCode().value());
@@ -36,6 +38,6 @@ class KlientControllerTest {
     var deleted = controller.deleteKlient(7);
     assertEquals(204, deleted.getStatusCode().value());
     assertNull(deleted.getBody());
-    verify(service).delete(7);
+    verify(service).delete(7, ADMIN);
   }
 }
