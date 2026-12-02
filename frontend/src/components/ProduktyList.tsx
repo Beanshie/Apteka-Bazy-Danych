@@ -1,49 +1,55 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import type { Produkt } from '../types/produkt';
+import type { Kategoria } from '../types/kategoria';
 import { produktyService } from '../services/produktyService';
-import { Link, useNavigate } from 'react-router-dom';
+import { kategorieService } from '../services/kategorieService';
+import { useCart } from '../context/CartContext';
+import { useAuth } from '../context/AuthContext';
 import { RxBadge, StockBadge } from './Badges';
+import { CategoryIcon } from './CategoryIcon';
 import { zl } from '../utils/format';
 
-type Status = 'connecting' | 'success' | 'error';
+type RxFilter = 'all' | 'otc' | 'rx';
+type SortOption = 'default' | 'price_asc' | 'price_desc';
 
-const STATUS: Record<Status, { badge: string; dot: string; label: string }> = {
-  connecting: {
-    badge: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500 animate-pulse',
-    label: 'Łączenie z API...',
-  },
-  success: {
-    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
-    label: 'Połączono z API',
-  },
-  error: {
-    badge: 'bg-rose-50 text-rose-700 border-rose-200',
-    dot: 'bg-rose-500',
-    label: 'Błąd połączenia',
-  },
-};
+const RX_FILTER_OPTIONS: { value: RxFilter; label: string }[] = [
+  { value: 'all', label: 'Wszystkie' },
+  { value: 'otc', label: 'OTC' },
+  { value: 'rx', label: 'Rx' },
+];
 
 export const ProduktyList: React.FC = () => {
-  const navigate = useNavigate();
+  const { items, add } = useCart();
+  const { user } = useAuth();
+
   const [produkty, setProdukty] = useState<Produkt[]>([]);
+  const [kategorie, setKategorie] = useState<Kategoria[]>([]);
   const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState<Status>('connecting');
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [selectedKategoria, setSelectedKategoria] = useState<string>('');
+  const [rxFilter, setRxFilter] = useState<RxFilter>('all');
+  const [onlyAvailable, setOnlyAvailable] = useState(false);
+  const [sortBy, setSortBy] = useState<SortOption>('default');
+  const [addedIds, setAddedIds] = useState<Record<number, boolean>>({});
+  const timersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
+
+  const isEmployee = user?.typ_konta === 'PRACOWNIK';
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    setStatus('connecting');
     try {
-      setProdukty(await produktyService.getAll());
-      setStatus('success');
+      const [produktyData, kategorieData] = await Promise.all([
+        produktyService.getAll(),
+        kategorieService.getAll().catch(() => [] as Kategoria[]),
+      ]);
+      setProdukty(produktyData);
+      setKategorie(kategorieData);
     } catch (err) {
       console.error(err);
       setProdukty([]);
-      setStatus('error');
       setError(err instanceof Error ? err.message : 'Nieznany błąd');
     } finally {
       setLoading(false);
@@ -54,126 +60,347 @@ export const ProduktyList: React.FC = () => {
     load();
   }, [load]);
 
+  useEffect(() => {
+    const timers = timersRef.current;
+    return () => {
+      Object.values(timers).forEach(clearTimeout);
+    };
+  }, []);
+
+  const kategorieMap = useMemo(() => {
+    const map: Record<number, Kategoria> = {};
+    for (const k of kategorie) {
+      map[k.id_kategorii] = k;
+    }
+    return map;
+  }, [kategorie]);
+
+  const availableKategorie = useMemo(() => {
+    const presentIds = new Set(produkty.map((p) => p.id_kategorii));
+    const seen = new Set<number>();
+    const list: Kategoria[] = [];
+    for (const k of kategorie) {
+      if (presentIds.has(k.id_kategorii) && !seen.has(k.id_kategorii)) {
+        seen.add(k.id_kategorii);
+        list.push(k);
+      }
+    }
+    return list;
+  }, [produkty, kategorie]);
+
+  const cartQtyMap = useMemo(() => {
+    const map: Record<number, number> = {};
+    for (const item of items) {
+      map[item.produkt.id_produktu] = item.ilosc;
+    }
+    return map;
+  }, [items]);
+
+  const handleAddToCart = (produkt: Produkt) => {
+    add(produkt, 1);
+    const id = produkt.id_produktu;
+    setAddedIds((prev) => ({ ...prev, [id]: true }));
+    if (timersRef.current[id]) {
+      clearTimeout(timersRef.current[id]);
+    }
+    timersRef.current[id] = setTimeout(() => {
+      setAddedIds((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+    }, 1500);
+  };
+
+  const hasActiveFilters =
+    query.trim() !== '' ||
+    selectedKategoria !== '' ||
+    rxFilter !== 'all' ||
+    onlyAvailable ||
+    sortBy !== 'default';
+
+  const clearFilters = () => {
+    setQuery('');
+    setSelectedKategoria('');
+    setRxFilter('all');
+    setOnlyAvailable(false);
+    setSortBy('default');
+  };
+
   const filtered = useMemo(() => {
     const q = query.toLowerCase().trim();
-    if (!q) return produkty;
-    return produkty.filter(
-      (l) =>
-        l.nazwa_produktu?.toLowerCase().includes(q) ||
-        String(l.id_produktu) === q,
-    );
-  }, [produkty, query]);
+    const kategoriaId = selectedKategoria ? Number(selectedKategoria) : null;
 
-  const st = STATUS[status];
+    const list = produkty.filter((p) => {
+      if (q) {
+        const kat = kategorieMap[p.id_kategorii];
+        const katText = `${kat?.nazwa_kategorii ?? ''} ${kat?.opis ?? ''}`.toLowerCase();
+        const match =
+          p.nazwa_produktu?.toLowerCase().includes(q) || katText.includes(q);
+        if (!match) return false;
+      }
+      if (kategoriaId !== null && p.id_kategorii !== kategoriaId) {
+        return false;
+      }
+      if (rxFilter === 'rx' && !p.wymaga_recepty) {
+        return false;
+      }
+      if (rxFilter === 'otc' && p.wymaga_recepty) {
+        return false;
+      }
+      if (onlyAvailable && (p.stan_magazynowy ?? 0) <= 0) {
+        return false;
+      }
+      return true;
+    });
+
+    if (sortBy === 'price_asc') {
+      return [...list].sort((a, b) => Number(a.cena) - Number(b.cena));
+    }
+    if (sortBy === 'price_desc') {
+      return [...list].sort((a, b) => Number(b.cena) - Number(a.cena));
+    }
+    return list;
+  }, [produkty, kategorieMap, query, selectedKategoria, rxFilter, onlyAvailable, sortBy]);
 
   return (
-    <div className="space-y-6">
-      {/* Controls */}
-      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col md:flex-row gap-4 justify-between items-stretch md:items-center">
-        <div className="relative flex-1">
-          <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-            </svg>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold text-slate-900">Katalog produktów</h1>
+        {!loading && (
+          <span className="text-xs text-slate-500">
+            Wyświetlono {filtered.length} z {produkty.length}
+          </span>
+        )}
+      </div>
+
+      {/* Wyszukiwarka i filtry */}
+      <div className="space-y-3 mb-6">
+        {/* Wiersz 1: wyszukiwarka + sortowanie */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="relative flex-1 w-full sm:max-w-md">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                />
+              </svg>
+            </div>
+            <input
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Szukaj produktu po nazwie..."
+              className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all placeholder:text-slate-400"
+            />
           </div>
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Szukaj według nazwy lub ID..."
-            className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all placeholder:text-slate-400"
-          />
+
+          <select
+            aria-label="Sortuj produkty"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            className="w-full sm:w-auto px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all cursor-pointer"
+          >
+            <option value="default">Sortuj: Domyślnie</option>
+            <option value="price_asc">Cena: rosnąco</option>
+            <option value="price_desc">Cena: malejąco</option>
+          </select>
         </div>
 
-        <div className="flex items-center gap-3 flex-wrap">
-          <div className={`flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium border ${st.badge}`}>
-            <span className={`w-2 h-2 rounded-full ${st.dot}`} />
-            <span>{st.label}</span>
-          </div>
-          <button
-            onClick={load}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white font-medium text-sm rounded-xl transition-all shadow-sm hover:shadow-md shadow-teal-600/20"
+        {/* Wiersz 2: pigułki kategorii + przełącznik OTC/Rx + Tylko dostępne + Wyczyść filtry */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div
+            role="group"
+            aria-label="Filtruj według kategorii"
+            className="flex flex-wrap items-center gap-2"
           >
-            <svg className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-            </svg>
-            <span>Odśwież</span>
-          </button>
+            <button
+              type="button"
+              aria-pressed={selectedKategoria === ''}
+              onClick={() => setSelectedKategoria('')}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium border transition-colors cursor-pointer ${
+                selectedKategoria === ''
+                  ? 'bg-teal-600 text-white border-teal-600'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+              }`}
+            >
+              Wszystkie
+            </button>
+            {availableKategorie.map((k) => {
+              const value = String(k.id_kategorii);
+              const isActive = selectedKategoria === value;
+              return (
+                <button
+                  key={k.id_kategorii}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => setSelectedKategoria(value)}
+                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium border transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-teal-600 text-white border-teal-600'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  {k.nazwa_kategorii}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <div
+              role="group"
+              aria-label="Filtruj według typu recepty"
+              className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5"
+            >
+              {RX_FILTER_OPTIONS.map((option) => {
+                const isActive = rxFilter === option.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => setRxFilter(option.value)}
+                    className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
+                      isActive
+                        ? 'bg-teal-600 text-white'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={onlyAvailable}
+                onChange={(e) => setOnlyAvailable(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 accent-teal-600 cursor-pointer"
+              />
+              <span>Tylko dostępne</span>
+            </label>
+
+            {hasActiveFilters && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+              >
+                Wyczyść filtry
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* Error */}
+      {/* Błąd */}
       {error && (
         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-5 text-rose-900">
           <h3 className="font-semibold text-rose-950">
-            Nie udało się pobrać danych (
-            <code className="text-xs bg-rose-100 px-1.5 py-0.5 rounded font-mono">/api/v1/produkty</code>)
+            Nie udało się pobrać listy produktów
           </h3>
           <p className="text-xs sm:text-sm text-rose-800 mt-1">{error}</p>
-          <ul className="text-xs text-rose-800 space-y-1 list-disc pl-4 mt-3">
-            <li>Sprawdź, czy backend działa i czy proxy API jest poprawnie skonfigurowane.</li>
-          </ul>
         </div>
       )}
 
-      {/* Table */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-        <div className="overflow-x-auto relative min-h-[300px]">
-          {loading && (
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
-              <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-medium text-slate-600">Pobieranie listy produktów...</p>
-            </div>
-          )}
+      {/* Siatka kart produktów */}
+      {loading ? (
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-24 flex flex-col items-center justify-center gap-3">
+          <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-medium text-slate-600">Pobieranie listy produktów...</p>
+        </div>
+      ) : filtered.length === 0 ? (
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-16 text-center space-y-2">
+          <p className="text-slate-700 font-medium">Brak produktów do wyświetlenia</p>
+          <p className="text-xs text-slate-400">
+            Spróbuj zmienić wyszukiwaną frazę lub wyczyścić aktywne filtry.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {filtered.map((produkt) => {
+            const kat = kategorieMap[produkt.id_kategorii];
+            const stock = produkt.stan_magazynowy ?? 0;
+            const inCart = cartQtyMap[produkt.id_produktu] ?? 0;
+            const isJustAdded = Boolean(addedIds[produkt.id_produktu]);
+            const canAddMore = stock > 0 && inCart < stock;
 
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
-                <th className="py-3.5 px-4 sm:px-6 w-16">ID</th>
-                <th className="py-3.5 px-4 sm:px-6">Nazwa produktu</th>
-                <th className="py-3.5 px-4 sm:px-6">Cena</th>
-                <th className="py-3.5 px-4 sm:px-6">Recepta (Rx)</th>
-                <th className="py-3.5 px-4 sm:px-6">Dostępność</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-sm">
-              {filtered.map((produkt) => (
-                <tr
-                  key={produkt.id_produktu}
-                  onClick={() => navigate(`/produkty/${produkt.id_produktu}`)}
-                  className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+            return (
+              <article
+                key={produkt.id_produktu}
+                className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden flex flex-col hover:shadow-md hover:border-slate-300/80 transition-all"
+              >
+                {/* Góra karty: obszar wizualny z ikoną kategorii + RxBadge */}
+                <Link
+                  to={`/produkty/${produkt.id_produktu}`}
+                  className="relative h-36 bg-gradient-to-br from-slate-50 to-teal-50/60 flex items-center justify-center border-b border-slate-100 group"
                 >
-                  <td className="py-4 px-4 sm:px-6 font-mono text-xs text-slate-400">#{produkt.id_produktu}</td>
-                  <td className="py-4 px-4 sm:px-6 font-semibold text-slate-900">
-                    <Link to={`/produkty/${produkt.id_produktu}`} className="hover:text-teal-700">{produkt.nazwa_produktu}</Link>
-                  </td>
-                  <td className="py-4 px-4 sm:px-6 font-medium text-slate-900 whitespace-nowrap">{zl(produkt.cena)}</td>
-                  <td className="py-4 px-4 sm:px-6 whitespace-nowrap">
-                    <RxBadge required={!!produkt.wymaga_recepty} />
-                  </td>
-                  <td className="py-4 px-4 sm:px-6 whitespace-nowrap">
-                    <StockBadge qty={produkt.stan_magazynowy ?? 0} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  <div className="transform group-hover:scale-105 transition-transform duration-200">
+                    <CategoryIcon categoryName={kat?.nazwa_kategorii} />
+                  </div>
+                  {produkt.wymaga_recepty && (
+                    <div className="absolute top-3 right-3">
+                      <RxBadge required={true} />
+                    </div>
+                  )}
+                </Link>
 
-          {!loading && filtered.length === 0 && (
-            <div className="py-16 text-center">
-              <p className="text-slate-700 font-medium">Brak danych do wyświetlenia</p>
-              <p className="text-xs text-slate-400 mt-1">
-                Spróbuj zmienić zapytanie wyszukiwania lub odświeżyć bazę.
-              </p>
-            </div>
-          )}
-        </div>
+                {/* Środek karty: kategoria, nazwa, dostępność */}
+                <div className="p-4 flex-1 flex flex-col gap-2">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 truncate">
+                    {kat ? kat.nazwa_kategorii : 'Produkt apteczny'}
+                  </p>
 
-        <div className="bg-slate-50/50 px-4 sm:px-6 py-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
-          <span>Wyświetlono {filtered.length} z {produkty.length} pozycji</span>
-          <span className="font-mono text-[11px] text-slate-400">Endpoint: /api/v1/produkty</span>
+                  <Link
+                    to={`/produkty/${produkt.id_produktu}`}
+                    className="font-semibold text-slate-900 hover:text-teal-700 leading-snug line-clamp-2 transition-colors"
+                  >
+                    {produkt.nazwa_produktu}
+                  </Link>
+
+                  <div className="pt-1 mt-auto">
+                    <StockBadge qty={stock} />
+                  </div>
+                </div>
+
+                {/* Dół karty: cena + przycisk Dodaj do koszyka */}
+                <div className="px-4 pb-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+                  <span className="text-lg font-bold text-slate-900 whitespace-nowrap">
+                    {zl(produkt.cena)}
+                  </span>
+
+                  {!isEmployee && (
+                    <button
+                      type="button"
+                      disabled={!canAddMore && !isJustAdded}
+                      onClick={() => handleAddToCart(produkt)}
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
+                        isJustAdded
+                          ? 'bg-emerald-600 text-white'
+                          : 'bg-teal-600 hover:bg-teal-700 active:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white shadow-sm shadow-teal-600/20'
+                      }`}
+                    >
+                      {isJustAdded
+                        ? 'Dodano ✓'
+                        : stock <= 0
+                          ? 'Niedostępny'
+                          : inCart >= stock
+                            ? 'Maks. w koszyku'
+                            : 'Dodaj do koszyka'}
+                    </button>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
-      </div>
+      )}
     </div>
   );
 };

@@ -1,38 +1,56 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { zamowieniaService } from '../services/zamowieniaService';
+import { platnosciService } from '../services/platnosciService';
 import type { Zamowienie } from '../types/zamowienie';
+import type { Platnosc } from '../types/platnosc';
 import { OrderStatusBadge } from './Badges';
-import { zl } from '../utils/format';
-
-const formatDatePl = (iso: string) => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleString('pl-PL', {
-    year: 'numeric',
-    month: 'long',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
+import { formatDatePl, zl } from '../utils/format';
 
 export const OrdersPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, isAuthenticated } = useAuth();
+  const location = useLocation();
+  const { user, loading: authLoading, isAuthenticated, isKlient } = useAuth();
+  const confirmationMessage =
+    (location.state as { confirmationMessage?: string } | null)?.confirmationMessage ?? null;
+  const [bannerDismissed, setBannerDismissed] = useState(false);
 
   const [zamowienia, setZamowienia] = useState<Zamowienie[]>([]);
+  const [platnosciMap, setPlatnosciMap] = useState<Record<number, Platnosc | null>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    if (!user) return;
+    if (!user || !isKlient) return;
     setLoading(true);
     setError(null);
     try {
-      const data = await zamowieniaService.getByKlientId(user.id_klienta);
+      const data = await zamowieniaService.getByKlientId(user.id);
       setZamowienia(data);
+
+      const paymentEntries = await Promise.all(
+        data.map(async (order) => {
+          try {
+            const list = await platnosciService.getAll({
+              id_zamowienia: order.id_zamowienia,
+            });
+            const platnosc =
+              list.find((p) => p.status_platnosci === 'OPLACONA') ?? list[0] ?? null;
+            return [order.id_zamowienia, platnosc] as const;
+          } catch {
+            return null;
+          }
+        }),
+      );
+
+      const pMap: Record<number, Platnosc | null> = {};
+      for (const entry of paymentEntries) {
+        if (entry) {
+          pMap[entry[0]] = entry[1];
+        }
+      }
+      setPlatnosciMap(pMap);
     } catch (err) {
       console.error(err);
       setError(
@@ -43,7 +61,7 @@ export const OrdersPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, isKlient]);
 
   useEffect(() => {
     load();
@@ -59,42 +77,50 @@ export const OrdersPage: React.FC = () => {
     });
   }, [zamowienia]);
 
+  if (authLoading) {
+    return (
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-20 flex flex-col items-center justify-center gap-3">
+        <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
+        <p className="text-sm font-medium text-slate-600">Sprawdzanie sesji...</p>
+      </div>
+    );
+  }
+
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
   }
 
-  return (
-    <div className="space-y-6">
-      <div className="bg-white rounded-2xl p-4 sm:p-6 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row gap-4 justify-between items-start sm:items-center">
-        <div>
-          <h2 className="text-xl font-bold text-slate-900">Moje zamówienia</h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Historia zamówień dla konta {user.imie} {user.nazwisko} ({user.email})
-          </p>
-        </div>
-
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 disabled:opacity-60 text-white font-medium text-sm rounded-xl transition-all shadow-sm hover:shadow-md shadow-teal-600/20"
-        >
-          <svg
-            className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`}
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2"
-              d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-            />
-          </svg>
-          <span>Odśwież</span>
-        </button>
+  if (!isKlient) {
+    return (
+      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-16 text-center space-y-3">
+        <p className="text-slate-700 font-medium">
+          Historia zamówień klienta jest dostępna wyłącznie dla kont klientów.
+        </p>
+        <Link to="/" className="inline-block text-sm font-medium text-teal-700 hover:underline">
+          Wróć do listy produktów
+        </Link>
       </div>
+    );
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold text-slate-900">Moje zamówienia</h1>
+      </div>
+
+      {confirmationMessage && !bannerDismissed && (
+        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-sm text-emerald-900 flex items-center justify-between gap-4">
+          <span>{confirmationMessage}</span>
+          <button
+            type="button"
+            onClick={() => setBannerDismissed(true)}
+            className="text-xs font-semibold text-emerald-700 hover:underline whitespace-nowrap"
+          >
+            Zamknij
+          </button>
+        </div>
+      )}
 
       {error && (
         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-5 text-rose-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
@@ -149,48 +175,59 @@ export const OrdersPage: React.FC = () => {
                   <th className="py-3.5 px-4 sm:px-6">Zamówienie</th>
                   <th className="py-3.5 px-4 sm:px-6">Data złożenia</th>
                   <th className="py-3.5 px-4 sm:px-6">Status</th>
-                  <th className="py-3.5 px-4 sm:px-6">Pozycje</th>
                   <th className="py-3.5 px-4 sm:px-6">Kwota całkowita</th>
                   <th className="py-3.5 px-4 sm:px-6 text-right">Akcje</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
-                {sorted.map((zamowienie) => (
-                  <tr
-                    key={zamowienie.id_zamowienia}
-                    onClick={() =>
-                      navigate(`/zamowienia/${zamowienie.id_zamowienia}`)
-                    }
-                    className="hover:bg-slate-50/80 transition-colors cursor-pointer"
-                  >
-                    <td className="py-4 px-4 sm:px-6 font-mono font-semibold text-slate-900">
-                      #{zamowienie.id_zamowienia}
-                    </td>
-                    <td className="py-4 px-4 sm:px-6 text-slate-600 whitespace-nowrap">
-                      {formatDatePl(zamowienie.data_zamowienia)}
-                    </td>
-                    <td className="py-4 px-4 sm:px-6 whitespace-nowrap">
-                      <OrderStatusBadge status={zamowienie.status_zamowienia} />
-                    </td>
-                    <td className="py-4 px-4 sm:px-6 text-slate-600">
-                      {zamowienie.pozycje?.length ?? 0}
-                    </td>
-                    <td className="py-4 px-4 sm:px-6 font-semibold text-slate-900 whitespace-nowrap">
-                      {zl(zamowienie.suma_calkowita)}
-                    </td>
-                    <td
-                      className="py-4 px-4 sm:px-6 text-right whitespace-nowrap"
-                      onClick={(e) => e.stopPropagation()}
+                {sorted.map((zamowienie) => {
+                  const hasPaymentInfo = Object.prototype.hasOwnProperty.call(
+                    platnosciMap,
+                    zamowienie.id_zamowienia,
+                  );
+                  const statusPlatnosci =
+                    platnosciMap[zamowienie.id_zamowienia]?.status_platnosci;
+                  const isPaid = hasPaymentInfo
+                    ? statusPlatnosci === 'OPLACONA'
+                    : undefined;
+
+                  return (
+                    <tr
+                      key={zamowienie.id_zamowienia}
+                      onClick={() =>
+                        navigate(`/zamowienia/${zamowienie.id_zamowienia}`)
+                      }
+                      className="hover:bg-slate-50/80 transition-colors cursor-pointer"
                     >
-                      <Link
-                        to={`/zamowienia/${zamowienie.id_zamowienia}`}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-teal-700 hover:bg-teal-50 hover:border-teal-200 transition-all"
+                      <td className="py-4 px-4 sm:px-6 font-sans font-semibold text-slate-900">
+                        Zamówienie {zamowienie.id_zamowienia}
+                      </td>
+                      <td className="py-4 px-4 sm:px-6 text-slate-600 whitespace-nowrap">
+                        {formatDatePl(zamowienie.data_zamowienia)}
+                      </td>
+                      <td className="py-4 px-4 sm:px-6 whitespace-nowrap">
+                        <OrderStatusBadge
+                          status={zamowienie.status_zamowienia}
+                          isPaid={isPaid}
+                        />
+                      </td>
+                      <td className="py-4 px-4 sm:px-6 font-semibold text-slate-900 whitespace-nowrap">
+                        {zl(zamowienie.suma_calkowita)}
+                      </td>
+                      <td
+                        className="py-4 px-4 sm:px-6 text-right whitespace-nowrap"
+                        onClick={(e) => e.stopPropagation()}
                       >
-                        Szczegóły →
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                        <Link
+                          to={`/zamowienia/${zamowienie.id_zamowienia}`}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-teal-700 hover:bg-teal-50 hover:border-teal-200 transition-all"
+                        >
+                          Szczegóły →
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           )}
@@ -198,9 +235,6 @@ export const OrdersPage: React.FC = () => {
 
         <div className="bg-slate-50/50 px-4 sm:px-6 py-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
           <span>Łącznie zamówień: {sorted.length}</span>
-          <span className="font-mono text-[11px] text-slate-400">
-            Endpoint: /api/v1/zamowienia?id_klienta={user.id_klienta}
-          </span>
         </div>
       </div>
     </div>

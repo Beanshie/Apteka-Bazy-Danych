@@ -1,0 +1,722 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { zamowieniaService } from '../services/zamowieniaService';
+import { produktyService } from '../services/produktyService';
+import { klienciService } from '../services/klienciService';
+import { receptyService } from '../services/receptyService';
+import { kategorieService } from '../services/kategorieService';
+import { platnosciService } from '../services/platnosciService';
+import type { StatusZamowienia, Zamowienie } from '../types/zamowienie';
+import type { Produkt } from '../types/produkt';
+import type { Klient } from '../types/klient';
+import type { Recepta, StatusRecepty } from '../types/recepta';
+import type { Kategoria } from '../types/kategoria';
+import type { Platnosc } from '../types/platnosc';
+import {
+  EFFECTIVE_PAYMENT_STATUS_LABELS,
+  EFFECTIVE_PAYMENT_STATUS_OPTIONS,
+  ORDER_STATUS_LABELS,
+  ORDER_STATUS_OPTIONS,
+  OrderStatusBadge,
+  PlatnoscStatusBadge,
+  ReceptaStatusBadge,
+  StockBadge,
+  resolveEffectivePaymentStatus,
+} from './Badges';
+import { formatDateCompactPl, zl } from '../utils/format';
+
+type DateRangeKey = '7d' | '30d' | 'month' | 'all';
+
+const DATE_RANGE_OPTIONS: { key: DateRangeKey; label: string }[] = [
+  { key: '7d', label: 'Ostatnie 7 dni' },
+  { key: '30d', label: 'Ostatnie 30 dni' },
+  { key: 'month', label: 'Ten miesiąc' },
+  { key: 'all', label: 'Wszystkie' },
+];
+
+const RECEPTA_STATUSES: StatusRecepty[] = [
+  'NOWA',
+  'ZWERYFIKOWANA',
+  'ZREALIZOWANA',
+  'ODRZUCONA',
+];
+
+const PAID_ORDER_STATUSES: StatusZamowienia[] = [
+  'OPLACONE',
+  'W_REALIZACJI',
+  'WYSLANE',
+  'ZREALIZOWANE',
+];
+
+const escapeCsvCell = (value: string | number): string => {
+  const str = String(value);
+  if (str.includes(';') || str.includes('"') || str.includes('\n')) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+};
+
+export const EmployeeReportsPage: React.FC = () => {
+  const [zamowienia, setZamowienia] = useState<Zamowienie[]>([]);
+  const [produkty, setProdukty] = useState<Produkt[]>([]);
+  const [klienci, setKlienci] = useState<Klient[]>([]);
+  const [recepty, setRecepty] = useState<Recepta[]>([]);
+  const [kategorie, setKategorie] = useState<Kategoria[]>([]);
+  const [platnosci, setPlatnosci] = useState<Platnosc[]>([]);
+
+  const [dateRange, setDateRange] = useState<DateRangeKey>('all');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [
+        zamowieniaData,
+        produktyData,
+        klienciData,
+        receptyData,
+        kategorieData,
+        platnosciData,
+      ] = await Promise.all([
+        zamowieniaService.getAll(),
+        produktyService.getAll(),
+        klienciService.getAll(),
+        receptyService.getAll(),
+        kategorieService.getAll(),
+        platnosciService.getAll(),
+      ]);
+
+      setZamowienia(zamowieniaData);
+      setProdukty(produktyData);
+      setKlienci(klienciData);
+      setRecepty(receptyData);
+      setKategorie(kategorieData);
+      setPlatnosci(platnosciData);
+    } catch (err) {
+      console.error(err);
+      setError('Nie udało się wygenerować raportu. Sprawdź połączenie z API.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const kategorieMap = useMemo(() => {
+    const map: Record<number, Kategoria> = {};
+    for (const k of kategorie) map[k.id_kategorii] = k;
+    return map;
+  }, [kategorie]);
+
+  const klienciMap = useMemo(() => {
+    const map: Record<number, Klient> = {};
+    for (const k of klienci) map[k.id_klienta] = k;
+    return map;
+  }, [klienci]);
+
+  const platnosciByOrderMap = useMemo(() => {
+    const map = new Map<number, Platnosc>();
+    for (const p of platnosci) {
+      const existing = map.get(p.id_zamowienia);
+      if (!existing || p.status_platnosci === 'OPLACONA') {
+        map.set(p.id_zamowienia, p);
+      }
+    }
+    return map;
+  }, [platnosci]);
+
+  const filteredOrders = useMemo(() => {
+    if (dateRange === 'all') return zamowienia;
+
+    const now = new Date();
+    const startOfCurrentMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const cutoff7d = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const cutoff30d = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+    return zamowienia.filter((z) => {
+      const orderDate = new Date(z.data_zamowienia);
+      if (Number.isNaN(orderDate.getTime())) return false;
+      if (dateRange === '7d') return orderDate >= cutoff7d;
+      if (dateRange === '30d') return orderDate >= cutoff30d;
+      if (dateRange === 'month') return orderDate >= startOfCurrentMonth;
+      return true;
+    });
+  }, [zamowienia, dateRange]);
+
+  const isPaidOrder = useCallback(
+    (z: Zamowienie): boolean => {
+      if (z.status_zamowienia === 'ANULOWANE') return false;
+      const payment = platnosciByOrderMap.get(z.id_zamowienia);
+      if (payment?.status_platnosci === 'OPLACONA') return true;
+      return PAID_ORDER_STATUSES.includes(z.status_zamowienia);
+    },
+    [platnosciByOrderMap],
+  );
+
+  // Sekcja 1: KPI
+  const kpi = useMemo(() => {
+    const paidOrders = filteredOrders.filter(isPaidOrder);
+    const totalRevenue = paidOrders.reduce(
+      (sum, z) => sum + Number(z.suma_calkowita ?? 0),
+      0,
+    );
+    const completedOrders = filteredOrders.filter(
+      (z) => z.status_zamowienia === 'ZREALIZOWANE',
+    ).length;
+    const inProgressOrders = filteredOrders.filter((z) =>
+      ['NOWE', 'OPLACONE', 'W_REALIZACJI', 'WYSLANE'].includes(
+        z.status_zamowienia,
+      ),
+    ).length;
+
+    const lowStockCount = produkty.filter(
+      (p) => (p.stan_magazynowy ?? 0) < 10,
+    ).length;
+    const outOfStockCount = produkty.filter(
+      (p) => (p.stan_magazynowy ?? 0) === 0,
+    ).length;
+
+    const pendingRecepty = recepty.filter(
+      (r) => r.status_recepty === 'NOWA',
+    ).length;
+
+    return {
+      totalRevenue,
+      paidOrdersCount: paidOrders.length,
+      totalOrders: filteredOrders.length,
+      completedOrders,
+      inProgressOrders,
+      lowStockCount,
+      outOfStockCount,
+      pendingRecepty,
+      totalRecepty: recepty.length,
+    };
+  }, [filteredOrders, isPaidOrder, produkty, recepty]);
+
+  // Sekcja 2: Przychód i liczba zamówień wg statusu
+  const ordersByStatus = useMemo(() => {
+    const totalCount = filteredOrders.length;
+    return ORDER_STATUS_OPTIONS.map(({ value: status }) => {
+      const matching = filteredOrders.filter(
+        (z) => z.status_zamowienia === status,
+      );
+      const count = matching.length;
+      const sum = matching.reduce(
+        (acc, z) => acc + Number(z.suma_calkowita ?? 0),
+        0,
+      );
+      const share = totalCount > 0 ? (count / totalCount) * 100 : 0;
+      return { status, count, sum, share };
+    });
+  }, [filteredOrders]);
+
+  // Sekcja 3: Alert niskiego stanu magazynowego (< 10)
+  const lowStockProducts = useMemo(() => {
+    return produkty
+      .filter((p) => (p.stan_magazynowy ?? 0) < 10)
+      .sort((a, b) => (a.stan_magazynowy ?? 0) - (b.stan_magazynowy ?? 0));
+  }, [produkty]);
+
+  // Sekcja 4: Top klienci wg wartości zamówień (bezwzględnie bez ANULOWANE)
+  const topClients = useMemo(() => {
+    const totals = new Map<number, { count: number; total: number }>();
+    for (const z of filteredOrders) {
+      if (z.status_zamowienia === 'ANULOWANE') continue;
+      const entry = totals.get(z.id_klienta) ?? { count: 0, total: 0 };
+      entry.count += 1;
+      entry.total += Number(z.suma_calkowita ?? 0);
+      totals.set(z.id_klienta, entry);
+    }
+
+    return Array.from(totals.entries())
+      .map(([idKlienta, stats]) => ({
+        idKlienta,
+        klient: klienciMap[idKlienta] ?? null,
+        count: stats.count,
+        total: stats.total,
+      }))
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 10);
+  }, [filteredOrders, klienciMap]);
+
+  // Sekcja 5: Recepty i płatności wg statusu (spójne z panelem zamówień)
+  const receptyByStatus = useMemo(() => {
+    const total = recepty.length;
+    return RECEPTA_STATUSES.map((status) => {
+      const count = recepty.filter((r) => r.status_recepty === status).length;
+      const share = total > 0 ? (count / total) * 100 : 0;
+      return { status, count, share };
+    });
+  }, [recepty]);
+
+  const platnosciByStatus = useMemo(() => {
+    const total = filteredOrders.length;
+    return EFFECTIVE_PAYMENT_STATUS_OPTIONS.map(({ value: status }) => {
+      const matching = filteredOrders.filter((z) => {
+        const payment = platnosciByOrderMap.get(z.id_zamowienia);
+        return (
+          resolveEffectivePaymentStatus(
+            z.status_zamowienia,
+            payment?.status_platnosci,
+          ) === status
+        );
+      });
+      const count = matching.length;
+      const sum = matching.reduce(
+        (acc, z) => acc + Number(z.suma_calkowita ?? 0),
+        0,
+      );
+      const share = total > 0 ? (count / total) * 100 : 0;
+      return { status, count, sum, share };
+    });
+  }, [filteredOrders, platnosciByOrderMap]);
+
+  const handleExportCsv = () => {
+    const selectedLabel =
+      DATE_RANGE_OPTIONS.find((opt) => opt.key === dateRange)?.label ??
+      'Wszystkie';
+
+    const lines: string[] = [
+      ['Zakres raportu', selectedLabel].map(escapeCsvCell).join(';'),
+      ['Łączny przychód (opłacone)', zl(kpi.totalRevenue)]
+        .map(escapeCsvCell)
+        .join(';'),
+      ['Liczba zamówień', kpi.totalOrders].map(escapeCsvCell).join(';'),
+      ['Zamówienia opłacone', kpi.paidOrdersCount].map(escapeCsvCell).join(';'),
+      '',
+      [
+        'Nr zamówienia',
+        'Data',
+        'Klient',
+        'Status realizacji',
+        'Status płatności',
+        'Kwota (PLN)',
+      ]
+        .map(escapeCsvCell)
+        .join(';'),
+    ];
+
+    const sortedOrders = [...filteredOrders].sort(
+      (a, b) =>
+        new Date(b.data_zamowienia).getTime() -
+        new Date(a.data_zamowienia).getTime(),
+    );
+
+    for (const z of sortedOrders) {
+      const klient = klienciMap[z.id_klienta];
+      const klientName = klient
+        ? `${klient.imie} ${klient.nazwisko}`
+        : `Klient #${z.id_klienta}`;
+      const payment = platnosciByOrderMap.get(z.id_zamowienia);
+      const effectivePayment = resolveEffectivePaymentStatus(
+        z.status_zamowienia,
+        payment?.status_platnosci,
+      );
+
+      lines.push(
+        [
+          z.id_zamowienia,
+          formatDateCompactPl(z.data_zamowienia),
+          klientName,
+          ORDER_STATUS_LABELS[z.status_zamowienia] ?? z.status_zamowienia,
+          EFFECTIVE_PAYMENT_STATUS_LABELS[effectivePayment] ?? effectivePayment,
+          Number(z.suma_calkowita ?? 0)
+            .toFixed(2)
+            .replace('.', ','),
+        ]
+          .map(escapeCsvCell)
+          .join(';'),
+      );
+    }
+
+    const csvContent = '\uFEFF' + lines.join('\r\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const today = new Date().toISOString().slice(0, 10);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `raport-apteka-${dateRange}-${today}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* Nagłówek z filtrem dat i eksportem CSV bezpośrednio na szarym tle */}
+      <div className="flex flex-col lg:flex-row gap-4 justify-between items-start lg:items-center">
+        <h1 className="text-2xl font-bold text-slate-900">Raporty</h1>
+
+        <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto lg:justify-end">
+          <div
+            role="group"
+            aria-label="Zakres dat raportu"
+            className="inline-flex flex-wrap items-center rounded-xl bg-slate-200/70 p-1 gap-0.5"
+          >
+            {DATE_RANGE_OPTIONS.map((opt) => {
+              const active = dateRange === opt.key;
+              return (
+                <button
+                  key={opt.key}
+                  type="button"
+                  onClick={() => setDateRange(opt.key)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                    active
+                      ? 'bg-white text-teal-700 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            disabled={loading}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 text-slate-700 text-xs font-semibold shadow-xs transition-all whitespace-nowrap"
+          >
+            Eksportuj CSV
+          </button>
+        </div>
+      </div>
+
+      {error && (
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm text-rose-800 flex items-center justify-between gap-4">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={load}
+            className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+          >
+            Spróbuj ponownie
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-20 flex flex-col items-center justify-center gap-3">
+          <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-medium text-slate-600">
+            Generowanie zestawień raportowych...
+          </p>
+        </div>
+      ) : (
+        <>
+          {/* Sekcja 1: Karty KPI */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Łączny przychód
+              </p>
+              <p className="text-2xl font-bold text-teal-700 tabular-nums">
+                {zl(kpi.totalRevenue)}
+              </p>
+              <p className="text-xs text-slate-500">
+                Opłacone zamówienia: {kpi.paidOrdersCount}
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Liczba zamówień
+              </p>
+              <p className="text-2xl font-bold text-slate-900 tabular-nums">
+                {kpi.totalOrders}
+              </p>
+              <p className="text-xs text-slate-500">
+                W toku: {kpi.inProgressOrders} • Zrealizowane:{' '}
+                {kpi.completedOrders}
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Produkty do uzupełnienia
+              </p>
+              <p
+                className={`text-2xl font-bold tabular-nums ${
+                  kpi.lowStockCount === 0
+                    ? 'text-emerald-600'
+                    : kpi.outOfStockCount > 0
+                      ? 'text-rose-600'
+                      : 'text-amber-600'
+                }`}
+              >
+                {kpi.lowStockCount}
+              </p>
+              <p className="text-xs text-slate-500">
+                {kpi.lowStockCount === 0
+                  ? 'Wszystkie produkty dostępne'
+                  : `Stan < 10 szt. (brak na stanie: ${kpi.outOfStockCount})`}
+              </p>
+            </div>
+
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Recepty do weryfikacji
+              </p>
+              <p className="text-2xl font-bold text-sky-700 tabular-nums">
+                {kpi.pendingRecepty}
+              </p>
+              <p className="text-xs text-slate-500">
+                Oczekujące na weryfikację • łącznie: {kpi.totalRecepty}
+              </p>
+            </div>
+          </section>
+
+          {/* Sekcja 2: Przychód i liczba zamówień wg statusu (jedyna sekcja z paskiem postępu) */}
+          <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="text-base font-bold text-slate-900">
+                Przychód i liczba zamówień wg statusu
+              </h3>
+              <Link
+                to="/panel/zamowienia"
+                className="text-xs font-semibold text-teal-700 hover:underline"
+              >
+                Zamówienia →
+              </Link>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <th className="py-3 px-6">Status</th>
+                    <th className="py-3 px-6 text-right">Liczba zamówień</th>
+                    <th className="py-3 px-6 text-right">Łączna wartość</th>
+                    <th className="py-3 px-6 w-56">Udział procentowy</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-sm">
+                  {ordersByStatus.map((row) => (
+                    <tr key={row.status} className="hover:bg-slate-50/60">
+                      <td className="py-3.5 px-6 whitespace-nowrap">
+                        <OrderStatusBadge status={row.status} />
+                      </td>
+                      <td className="py-3.5 px-6 text-right font-medium text-slate-900 tabular-nums">
+                        {row.count}
+                      </td>
+                      <td className="py-3.5 px-6 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                        {zl(row.sum)}
+                      </td>
+                      <td className="py-3.5 px-6">
+                        <div className="flex items-center gap-3">
+                          <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-teal-600 rounded-full"
+                              style={{ width: `${row.share.toFixed(1)}%` }}
+                            />
+                          </div>
+                          <span className="text-xs font-medium text-slate-600 tabular-nums w-12 text-right">
+                            {row.share.toFixed(1)}%
+                          </span>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Sekcja 3: Alert niskiego stanu magazynowego — renderowany wyłącznie gdy są braki */}
+          {lowStockProducts.length > 0 && (
+            <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900">
+                  Alert niskiego stanu magazynowego (&lt; 10 szt.)
+                </h3>
+                <Link
+                  to="/panel/produkty"
+                  className="text-xs font-semibold text-teal-700 hover:underline"
+                >
+                  Produkty →
+                </Link>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <th className="py-3 px-6">ID</th>
+                      <th className="py-3 px-6">Nazwa produktu</th>
+                      <th className="py-3 px-6">Kategoria</th>
+                      <th className="py-3 px-6">Stan</th>
+                      <th className="py-3 px-6 text-right">Cena</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {lowStockProducts.map((p) => {
+                      const kat = kategorieMap[p.id_kategorii];
+                      return (
+                        <tr
+                          key={p.id_produktu}
+                          className="hover:bg-slate-50/60"
+                        >
+                          <td className="py-3.5 px-6 font-mono text-xs text-slate-500 whitespace-nowrap">
+                            #{p.id_produktu}
+                          </td>
+                          <td className="py-3.5 px-6 font-semibold text-slate-900">
+                            {p.nazwa_produktu}
+                          </td>
+                          <td className="py-3.5 px-6 text-slate-600">
+                            {kat ? kat.nazwa_kategorii : `#${p.id_kategorii}`}
+                          </td>
+                          <td className="py-3.5 px-6 whitespace-nowrap">
+                            <StockBadge qty={p.stan_magazynowy ?? 0} compact />
+                          </td>
+                          <td className="py-3.5 px-6 text-right font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                            {zl(Number(p.cena))}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {/* Sekcja 4 i 5: Top Klienci + Podsumowanie recept i płatności */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            {/* Sekcja 4: Top Klienci */}
+            <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900">
+                  Top klienci wg wartości zamówień
+                </h3>
+                <Link
+                  to="/panel/klienci"
+                  className="text-xs font-semibold text-teal-700 hover:underline"
+                >
+                  Klienci →
+                </Link>
+              </div>
+
+              {topClients.length === 0 ? (
+                <div className="p-8 text-center text-sm text-slate-500">
+                  Brak nieanulowanych zamówień w wybranym okresie.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <th className="py-3 px-5">Klient</th>
+                        <th className="py-3 px-5 text-right">Zamówienia</th>
+                        <th className="py-3 px-5 text-right">Łączna kwota</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-sm">
+                      {topClients.map((row) => (
+                        <tr
+                          key={row.idKlienta}
+                          className="hover:bg-slate-50/60"
+                        >
+                          <td className="py-3.5 px-5">
+                            {row.klient ? (
+                              <div>
+                                <p className="font-semibold text-slate-900">
+                                  {row.klient.imie} {row.klient.nazwisko}
+                                </p>
+                                <p className="text-xs text-slate-500">
+                                  {row.klient.email}
+                                </p>
+                              </div>
+                            ) : (
+                              <span className="font-mono text-xs text-slate-500">
+                                Klient #{row.idKlienta}
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-5 text-right font-medium text-slate-700 tabular-nums">
+                            {row.count}
+                          </td>
+                          <td className="py-3.5 px-5 text-right font-bold text-teal-700 tabular-nums whitespace-nowrap">
+                            {zl(row.total)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+
+            {/* Sekcja 5: Podsumowanie recept i płatności (bez zbędnych pasków postępu) */}
+            <div className="space-y-6">
+              <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <h3 className="text-base font-bold text-slate-900">
+                    Podsumowanie recept wg statusu
+                  </h3>
+                  <Link
+                    to="/panel/recepty"
+                    className="text-xs font-semibold text-teal-700 hover:underline"
+                  >
+                    Recepty →
+                  </Link>
+                </div>
+
+                <ul className="divide-y divide-slate-100">
+                  {receptyByStatus.map((row) => (
+                    <li
+                      key={row.status}
+                      className="px-6 py-3 flex items-center justify-between gap-4 text-sm"
+                    >
+                      <ReceptaStatusBadge status={row.status} />
+                      <div className="flex items-center gap-3 tabular-nums">
+                        <span className="font-semibold text-slate-900">
+                          {row.count}
+                        </span>
+                        <span className="text-xs text-slate-500 w-12 text-right">
+                          {row.share.toFixed(0)}%
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+
+              <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+                <div className="px-6 py-4 border-b border-slate-100">
+                  <h3 className="text-base font-bold text-slate-900">
+                    Podsumowanie płatności wg statusu
+                  </h3>
+                </div>
+
+                <ul className="divide-y divide-slate-100">
+                  {platnosciByStatus.map((row) => (
+                    <li
+                      key={row.status}
+                      className="px-6 py-3 flex items-center justify-between gap-4 text-sm"
+                    >
+                      <PlatnoscStatusBadge status={row.status} />
+                      <div className="flex items-center gap-4 tabular-nums">
+                        <span className="text-xs text-slate-500">
+                          {row.count} ({row.share.toFixed(0)}%)
+                        </span>
+                        <span className="font-semibold text-slate-900 w-24 text-right whitespace-nowrap">
+                          {zl(row.sum)}
+                        </span>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
