@@ -9,45 +9,53 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pk.bd.apteka.dto.*;
+import pk.bd.apteka.security.SecurityActor;
+import pk.bd.apteka.security.ResourceAccess;
 
 @Service
 public class SzczegolZamowieniaService {
 
   private final NamedParameterJdbcTemplate jdbc;
+  private final ResourceAccess access;
 
   public SzczegolZamowieniaService(NamedParameterJdbcTemplate jdbc) {
     this.jdbc = jdbc;
+    this.access = new ResourceAccess(jdbc);
   }
 
-  public SzczegolZamowienia get(Integer id, Integer idZamowienia) {
+  public SzczegolZamowienia get(Integer id, Integer idZamowienia, SecurityActor actor) {
     if (idZamowienia == null || idZamowienia < 1) throw new IllegalArgumentException("Niepoprawne ID");
     if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
     try {
       return jdbc.queryForObject(
           "SELECT id_szczegolu,id_zamowienia,id_produktu,id_recepty,ilosc,cena_jednostkowa"
-              + " FROM Szczegol_Zamowienia WHERE id_szczegolu=:id AND id_zamowienia=:id_zamowienia",
-          new MapSqlParameterSource("id", id).addValue("id_zamowienia", idZamowienia),
+              + " FROM Szczegol_Zamowienia WHERE id_szczegolu=:id AND id_zamowienia=:id_zamowienia"
+              + (actor.client() ? " AND EXISTS (SELECT 1 FROM Zamowienie z WHERE z.id_zamowienia=Szczegol_Zamowienia.id_zamowienia AND z.id_klienta=:_actor_id)" : ""),
+          ResourceAccess.parameters(actor).addValue("id", id).addValue("id_zamowienia", idZamowienia),
           new BeanPropertyRowMapper<>(SzczegolZamowienia.class));
     } catch (EmptyResultDataAccessException error) {
       throw new NoSuchElementException("Nie znaleziono rekordu");
     }
   }
 
-  public List<SzczegolZamowienia> list(Integer idZamowienia) {
+  public List<SzczegolZamowienia> list(Integer idZamowienia, SecurityActor actor) {
     if (idZamowienia == null || idZamowienia < 1) throw new IllegalArgumentException("Niepoprawne ID");
+    if (actor.client()) access.order(actor, idZamowienia, false);
     return jdbc.query(
         "SELECT id_szczegolu,id_zamowienia,id_produktu,id_recepty,ilosc,cena_jednostkowa"
-            + " FROM Szczegol_Zamowienia WHERE id_zamowienia=:id ORDER BY id_szczegolu",
-        new MapSqlParameterSource("id", idZamowienia),
+            + " FROM Szczegol_Zamowienia WHERE id_zamowienia=:id"
+            + (actor.client() ? " AND EXISTS (SELECT 1 FROM Zamowienie z WHERE z.id_zamowienia=Szczegol_Zamowienia.id_zamowienia AND z.id_klienta=:_actor_id)" : "") + " ORDER BY id_szczegolu",
+        ResourceAccess.parameters(actor).addValue("id", idZamowienia),
         new BeanPropertyRowMapper<>(SzczegolZamowienia.class));
   }
 
   @Transactional
-  public SzczegolZamowienia create(SzczegolZamowieniaCreate value, Integer idZamowienia) {
+  public SzczegolZamowienia create(SzczegolZamowieniaCreate value, Integer idZamowienia, SecurityActor actor) {
     if (idZamowienia == null || idZamowienia < 1) throw new IllegalArgumentException("Niepoprawne ID");
     if (value == null) throw new IllegalArgumentException("Pole nie może być null: body");
     if (value.getIdRecepty() != null && value.getIdRecepty() < 1)
       throw new IllegalArgumentException("Niepoprawne ID");
+    access.editableOrder(actor, idZamowienia);
     Map<String, Object> parameters = new LinkedHashMap<>();
     parameters.put("id_produktu", value.getIdProduktu());
     parameters.put("id_recepty", value.getIdRecepty());
@@ -63,7 +71,7 @@ public class SzczegolZamowieniaService {
           key,
           new String[] {"id_szczegolu"});
       int id = Objects.requireNonNull(key.getKey()).intValue();
-      return get(id, idZamowienia);
+      return get(id, idZamowienia, actor);
     } catch (DataIntegrityViolationException e) {
       throw OrderItemConstraintErrors.translateCreate(e);
     }
@@ -71,7 +79,7 @@ public class SzczegolZamowieniaService {
 
   @Transactional
   public SzczegolZamowienia update(
-      Integer id, SzczegolZamowieniaUpdate value, Integer idZamowienia) {
+      Integer id, SzczegolZamowieniaUpdate value, Integer idZamowienia, SecurityActor actor) {
     if (idZamowienia == null || idZamowienia < 1) throw new IllegalArgumentException("Niepoprawne ID");
     if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
     if (value == null) throw new IllegalArgumentException("Pole nie może być null: body");
@@ -79,6 +87,7 @@ public class SzczegolZamowieniaService {
       throw new IllegalArgumentException("Niepoprawne ID");
     if (value.getIdRecepty() != null && value.getIdRecepty() < 1)
       throw new IllegalArgumentException("Niepoprawne ID");
+    access.editableOrder(actor, idZamowienia);
     Map<String, Object> parameters = new LinkedHashMap<>();
     parameters.put("id_produktu", value.getIdProduktu());
     parameters.put("id_recepty", value.getIdRecepty());
@@ -94,13 +103,14 @@ public class SzczegolZamowieniaService {
     } catch (DataIntegrityViolationException error) {
       throw OrderItemConstraintErrors.translate(error);
     }
-    return get(id, idZamowienia);
+    return get(id, idZamowienia, actor);
   }
 
   @Transactional
-  public void delete(Integer id, Integer idZamowienia) {
+  public void delete(Integer id, Integer idZamowienia, SecurityActor actor) {
     if (idZamowienia == null || idZamowienia < 1) throw new IllegalArgumentException("Niepoprawne ID");
     if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
+    access.editableOrder(actor, idZamowienia);
     var parameters = new MapSqlParameterSource("id", id).addValue("id_zamowienia", idZamowienia);
     int rows =
         jdbc.update(

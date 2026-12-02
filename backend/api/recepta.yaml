@@ -2,9 +2,15 @@ openapi: 3.0.3
 info:
   title: API Apteki — Recepta
   version: 2.0.0
-  description: Zarządzanie zasobem Recepta.
+  description: >-
+    Zarządzanie zasobem Recepta. KLIENT widzi własne recepty, tworzy je jako NOWA i zmienia lub
+    usuwa tylko w stanie NOWA. Weryfikacja i inne zmiany statusu: personel. Wszystkie operacje
+    POST, PUT i DELETE wymagają nagłówka X-CSRF-TOKEN z GET /auth/csrf oraz ciasteczka tej
+    samej sesji.
 servers:
 - url: /api/v1
+security:
+- sessionCookie: []
 paths:
   /recepty:
     get:
@@ -13,6 +19,8 @@ paths:
       operationId: listRecepta
       summary: Lista — Recepta
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -54,11 +62,15 @@ paths:
           - ZREALIZOWANA
           - ODRZUCONA
     post:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - Recepta
       operationId: createRecepta
       summary: Utworzenie — Recepta
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -98,6 +110,8 @@ paths:
       operationId: getRecepta
       summary: Pobranie — Recepta
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -114,11 +128,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/Recepta'
     put:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - Recepta
       operationId: updateRecepta
       summary: Aktualizacja — Recepta
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -146,11 +164,15 @@ paths:
       description: Zastępuje wszystkie edytowalne dane zasobu. Pola nullable pominięte
         lub ustawione na null są czyszczone.
     delete:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - Recepta
       operationId: deleteRecepta
       summary: Usunięcie — Recepta
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -166,6 +188,19 @@ paths:
       description: Usuwa receptę; id_recepty w powiązanych pozycjach zostaje ustawione
         na null.
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+  parameters:
+    CsrfHeader:
+      name: X-CSRF-TOKEN
+      in: header
+      required: true
+      description: Token z GET /auth/csrf dla tej samej sesji; wymagany również przy rejestracji.
+      schema:
+        type: string
   schemas:
     Recepta:
       type: object

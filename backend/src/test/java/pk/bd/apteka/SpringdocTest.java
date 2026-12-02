@@ -36,6 +36,20 @@ class SpringdocTest {
       assertTrue(paths.path("/produkty").has("get"));
       assertTrue(paths.path("/auth/login").has("post"));
       assertTrue(paths.path("/auth/me").has("get"));
+      assertEquals("JSESSIONID", document.path("components").path("securitySchemes")
+          .path("sessionCookie").path("name").asString());
+      assertEquals("cookie", document.path("components").path("securitySchemes")
+          .path("sessionCookie").path("in").asString());
+      assertTrue(paths.path("/klienci").path("get").path("security").get(0).has("sessionCookie"));
+      assertEquals(0, paths.path("/produkty").path("get").path("security").size());
+      assertEquals(0, paths.path("/klienci").path("post").path("security").size());
+      boolean csrfHeader = false;
+      for (var parameter : paths.path("/klienci").path("post").path("parameters")) {
+        if ("X-CSRF-TOKEN".equals(parameter.path("name").asString())) {
+          csrfHeader = parameter.path("required").asBoolean() && "header".equals(parameter.path("in").asString());
+        }
+      }
+      assertTrue(csrfHeader, "Registration must document its required CSRF header");
     }
   }
 

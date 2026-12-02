@@ -10,6 +10,8 @@ import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pk.bd.apteka.dto.*;
+import pk.bd.apteka.security.SecurityActor;
+import pk.bd.apteka.security.ResourceAccess;
 
 @Service
 public class AdresKlientaService {
@@ -20,20 +22,21 @@ public class AdresKlientaService {
         this.jdbc = jdbc;
     }
 
-    public AdresKlienta get(Integer id) {
+    public AdresKlienta get(Integer id, SecurityActor actor) {
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
         try {
             return jdbc.queryForObject(
                     "SELECT id_adresu,id_klienta,ulica,numer_domu,numer_mieszkania,kod_pocztowy,miasto"
-                            + " FROM Adres_Klienta WHERE id_adresu=:id",
-                    new MapSqlParameterSource().addValue("id", id).getValues(),
+                            + " FROM Adres_Klienta WHERE id_adresu=:id" + ResourceAccess.scope(actor, "id_klienta"),
+                    ResourceAccess.parameters(actor).addValue("id", id),
                     new BeanPropertyRowMapper<>(AdresKlienta.class));
         } catch (EmptyResultDataAccessException errorItem) {
             throw new NoSuchElementException("Nie znaleziono rekordu");
         }
     }
 
-    public List<AdresKlienta> list(Integer idKlienta) {
+    public List<AdresKlienta> list(Integer idKlienta, SecurityActor actor) {
+        idKlienta = actor.ownerFilter(idKlienta);
         StringBuilder sql =
                 new StringBuilder(
                         "SELECT id_adresu,id_klienta,ulica,numer_domu,numer_mieszkania,kod_pocztowy,miasto FROM"
@@ -48,8 +51,9 @@ public class AdresKlientaService {
     }
 
     @Transactional
-    public AdresKlienta create(AdresKlientaCreate value) {
+    public AdresKlienta create(AdresKlientaCreate value, SecurityActor actor) {
         if (value == null) throw new IllegalArgumentException("Pole nie może być null: body");
+        actor.owner(value.getIdKlienta());
         Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("id_klienta", value.getIdKlienta());
         parameters.put("ulica", value.getUlica());
@@ -70,13 +74,14 @@ public class AdresKlientaService {
             throw new IllegalArgumentException("Błąd integralności danych", e);
         }
         int id = Objects.requireNonNull(key.getKey()).intValue();
-        return get(id);
+        return get(id, actor);
     }
 
     @Transactional
-    public AdresKlienta update(Integer id, AdresKlientaUpdate value) {
+    public AdresKlienta update(Integer id, AdresKlientaUpdate value, SecurityActor actor) {
         if (id == null || id < 1)
             throw new IllegalArgumentException("Niepoprawne ID");
+        actor.owner(value.getIdKlienta());
         Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("id_klienta", value.getIdKlienta());
         parameters.put("ulica", value.getUlica());
@@ -94,13 +99,14 @@ public class AdresKlientaService {
                 new MapSqlParameterSource(parameters));
         if(rows==0)
             throw new NoSuchElementException("Nie znaleziono rekordu");
-        return get(id);
+        return get(id, actor);
     }
 
     @Transactional
-    public void delete(Integer id) {
+    public void delete(Integer id, SecurityActor actor) {
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
+        if (actor.client()) get(id, actor);
         jdbc.update(
-                "DELETE FROM Adres_Klienta WHERE id_adresu=:id", new MapSqlParameterSource("id", id));
+                "DELETE FROM Adres_Klienta WHERE id_adresu=:id" + ResourceAccess.scope(actor, "id_klienta"), ResourceAccess.parameters(actor).addValue("id", id));
     }
 }

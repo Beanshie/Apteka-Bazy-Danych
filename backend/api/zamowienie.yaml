@@ -2,10 +2,16 @@ openapi: 3.0.3
 info:
   title: API Apteki — Zamowienie
   version: 2.0.0
-  description: Nagłówki zamówień. Pozycje są zarządzane przez osobne endpointy;
-    suma jest utrzymywana przez backend.
+  description: >-
+    Nagłówki zamówień. Pozycje są zarządzane przez osobne endpointy; suma jest utrzymywana
+    przez backend. KLIENT widzi własne zamówienia, tworzy NOWE, zmienia lub usuwa tylko NOWE.
+    Może anulować NOWE bez zmiany powiązań. Inne statusy i reaktywacja: personel. Wszystkie
+    operacje POST, PUT i DELETE wymagają nagłówka X-CSRF-TOKEN z GET /auth/csrf oraz ciasteczka
+    tej samej sesji.
 servers:
 - url: /api/v1
+security:
+- sessionCookie: []
 paths:
   /zamowienia:
     get:
@@ -14,6 +20,8 @@ paths:
       operationId: listZamowienie
       summary: Lista — Zamowienie
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -51,11 +59,15 @@ paths:
           - ZREALIZOWANE
           - ANULOWANE
     post:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - Zamowienie
       operationId: createZamowienie
       summary: Utworzenie — Zamowienie
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -95,6 +107,8 @@ paths:
       operationId: getZamowienie
       summary: Pobranie — Zamowienie
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -111,11 +125,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/Zamowienie'
     put:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - Zamowienie
       operationId: updateZamowienie
       summary: Aktualizacja — Zamowienie
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -143,11 +161,15 @@ paths:
       description: Zastępuje edytowalne pola nagłówka, zachowując istniejące pozycje,
         ich identyfikatory i ceny. Zmiana statusu dostosowuje rezerwację magazynową.
     delete:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - Zamowienie
       operationId: deleteZamowienie
       summary: Usunięcie — Zamowienie
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -162,6 +184,19 @@ paths:
           description: Usunięto zasób lub zasób już nie istnieje.
       description: Usuwa zamówienie wraz z pozycjami i płatnością, zwalniając rezerwację magazynową.
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+  parameters:
+    CsrfHeader:
+      name: X-CSRF-TOKEN
+      in: header
+      required: true
+      description: Token z GET /auth/csrf dla tej samej sesji; wymagany również przy rejestracji.
+      schema:
+        type: string
   schemas:
     Zamowienie:
       type: object

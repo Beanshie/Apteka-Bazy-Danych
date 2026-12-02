@@ -12,6 +12,8 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import pk.bd.apteka.dto.*;
+import pk.bd.apteka.security.SecurityActor;
+import pk.bd.apteka.security.ResourceAccess;
 
 @Service
 public class KlientService {
@@ -46,36 +48,39 @@ public class KlientService {
             throw new IllegalArgumentException("Błąd integralności danych", e);
         }
         int id = Objects.requireNonNull(key.getKey()).intValue();
-        return get(id);
+        return get(id, new SecurityActor(TypKonta.KLIENT, id, "KLIENT"));
     }
 
-    public Klient get(Integer id) {
+    public Klient get(Integer id, SecurityActor actor) {
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
-        SqlParameterSource params = new MapSqlParameterSource("idKlienta", id);
+        SqlParameterSource params = ResourceAccess.parameters(actor).addValue("idKlienta", id);
         try {
-            return jdbc.queryForObject("SELECT * FROM Klient WHERE id_klienta = :idKlienta", params, new BeanPropertyRowMapper<>(Klient.class));
+            return jdbc.queryForObject("SELECT * FROM Klient WHERE id_klienta = :idKlienta" + ResourceAccess.scope(actor, "id_klienta"), params, new BeanPropertyRowMapper<>(Klient.class));
         } catch (EmptyResultDataAccessException e) {
             throw new NoSuchElementException("Nie znaleziono klienta w bazie danych");
         }
     }
 
-    public List<Klient> list() {
+    public List<Klient> list(SecurityActor actor) {
 
-        return jdbc.query("SELECT * FROM Klient ORDER BY id_klienta", new BeanPropertyRowMapper<>(Klient.class));
+        return jdbc.query("SELECT * FROM Klient WHERE 1=1" + ResourceAccess.scope(actor, "id_klienta")
+                + " ORDER BY id_klienta", ResourceAccess.parameters(actor), new BeanPropertyRowMapper<>(Klient.class));
     }
 
     @Transactional
-    public Klient update(Integer id, KlientUpdate value) {
+    public Klient update(Integer id, KlientUpdate value, SecurityActor actor) {
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
+        if (actor.client() && !Objects.equals(actor.id(), id)) throw new NoSuchElementException("Nie znaleziono rekordu");
+        if (value.getHaslo() != null) ResourceAccess.require(actor.client() || "ADMIN".equals(actor.role()));
         String passwordHash = value.getHaslo() == null
                 ? null
                 : new BCryptPasswordEncoder().encode(value.getHaslo());
         String sql =
                 "UPDATE Klient SET"
                         + " imie=:imie,nazwisko=:nazwisko,email=:email,haslo=COALESCE(:haslo,haslo),telefon=:telefon"
-                        + " WHERE id_klienta=:idKlienta";
+                        + " WHERE id_klienta=:idKlienta" + ResourceAccess.scope(actor, "id_klienta");
 
-        SqlParameterSource params = new MapSqlParameterSource()
+        SqlParameterSource params = ResourceAccess.parameters(actor)
                 .addValue("idKlienta", id)
                 .addValue("imie", value.getImie())
                 .addValue("nazwisko", value.getNazwisko())
@@ -89,13 +94,14 @@ public class KlientService {
             throw new NoSuchElementException("Klient o  " + id + " nie istnieje w bazie danych.");
         }
 
-        return get(id);
+        return get(id, actor);
     }
 
     @Transactional
-    public void delete(Integer id) {
+    public void delete(Integer id, SecurityActor actor) {
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
-        String sql = "DELETE FROM Klient WHERE id_klienta=:id";
-        jdbc.update(sql, Map.of("id", id));
+        if (actor.client() && !Objects.equals(actor.id(), id)) throw new NoSuchElementException("Nie znaleziono rekordu");
+        String sql = "DELETE FROM Klient WHERE id_klienta=:id" + ResourceAccess.scope(actor, "id_klienta");
+        jdbc.update(sql, ResourceAccess.parameters(actor).addValue("id", id));
     }
 }

@@ -36,9 +36,12 @@ class ControllerErrorHandlingTest {
             invocation -> {
               throw error;
             });
-    return Class.forName("pk.bd.apteka.controller." + resource + "Controller")
-        .getConstructor(serviceType)
-        .newInstance(service);
+    Class<?> controller = Class.forName("pk.bd.apteka.controller." + resource + "Controller");
+    if (java.util.Set.of("Klient", "AdresKlienta", "Recepta", "Zamowienie", "SzczegolZamowienia", "Platnosc").contains(resource)) {
+      return controller.getConstructor(serviceType, pk.bd.apteka.security.CurrentActor.class)
+          .newInstance(service, pk.bd.apteka.TestActors.currentAdmin());
+    }
+    return controller.getConstructor(serviceType).newInstance(service);
   }
 
   private Method[] endpoints(Object controller) {

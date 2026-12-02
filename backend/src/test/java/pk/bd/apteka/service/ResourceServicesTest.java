@@ -1,5 +1,7 @@
 package pk.bd.apteka.service;
 
+import static pk.bd.apteka.TestActors.ADMIN;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -78,7 +80,7 @@ class ResourceServicesTest {
   @Test
   void nullPasswordPreservesHashAndClearsPhone() {
     existingCustomer();
-    new KlientService(jdbc).update(1, customer(null));
+    new KlientService(jdbc).update(1, customer(null), ADMIN);
     verify(jdbc)
         .update(
             contains("haslo=COALESCE(:haslo,haslo)"),
@@ -93,7 +95,7 @@ class ResourceServicesTest {
   @Test
   void replacementPasswordIsHashed() {
     existingCustomer();
-    new KlientService(jdbc).update(1, customer("new-password"));
+    new KlientService(jdbc).update(1, customer("new-password"), ADMIN);
     verify(jdbc)
         .update(
             anyString(),
@@ -107,7 +109,7 @@ class ResourceServicesTest {
   void blankPasswordIsRejected() {
     existingCustomer();
     assertThrows(
-        IllegalArgumentException.class, () -> new KlientService(jdbc).update(1, customer(" ")));
+        IllegalArgumentException.class, () -> new KlientService(jdbc).update(1, customer(" "), ADMIN));
     verify(jdbc, never()).update(anyString(), any(SqlParameterSource.class));
   }
 
