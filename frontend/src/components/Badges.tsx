@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { cn } from '../lib/utils';
 import type { StatusZamowienia } from '../types/zamowienie';
 import type { StatusRecepty } from '../types/recepta';
 import type { StatusPlatnosci } from '../types/platnosc';
@@ -21,22 +23,117 @@ export {
   type EffectivePaymentStatus,
 } from '../lib/statusLabels';
 
+export type StatusBadgeVariant =
+  | 'success'
+  | 'warning'
+  | 'info'
+  | 'purple'
+  | 'destructive'
+  | 'neutral';
+
+export const STATUS_VARIANT_STYLES: Record<
+  StatusBadgeVariant,
+  { container: string; dot: string; text: string }
+> = {
+  success: {
+    container: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    dot: 'bg-emerald-500',
+    text: 'text-emerald-600',
+  },
+  warning: {
+    container: 'bg-amber-50 text-amber-700 border-amber-200',
+    dot: 'bg-amber-500',
+    text: 'text-amber-600',
+  },
+  info: {
+    container: 'bg-sky-50 text-sky-700 border-sky-200',
+    dot: 'bg-sky-500',
+    text: 'text-sky-700',
+  },
+  purple: {
+    container: 'bg-purple-50 text-purple-700 border-purple-200',
+    dot: 'bg-purple-500',
+    text: 'text-purple-700',
+  },
+  destructive: {
+    container: 'bg-destructive/10 text-destructive border-destructive/25',
+    dot: 'bg-destructive',
+    text: 'text-destructive',
+  },
+  neutral: {
+    container: 'bg-muted text-muted-foreground border-border',
+    dot: 'bg-muted-foreground',
+    text: 'text-muted-foreground',
+  },
+};
+
+export interface StatusBadgeProps {
+  variant: StatusBadgeVariant;
+  children: ReactNode;
+  dot?: boolean;
+  size?: 'default' | 'sm';
+  title?: string;
+  className?: string;
+}
+
+export const StatusBadge = ({
+  variant,
+  children,
+  dot = false,
+  size = 'default',
+  title,
+  className,
+}: StatusBadgeProps) => {
+  const visual = STATUS_VARIANT_STYLES[variant];
+  const sizeClass =
+    size === 'sm'
+      ? 'px-1.5 py-0.5 rounded text-[11px] leading-none'
+      : 'px-2.5 py-1 rounded-md text-xs';
+
+  return (
+    <span
+      title={title}
+      className={cn(
+        'inline-flex items-center gap-1.5 font-semibold border whitespace-nowrap',
+        sizeClass,
+        visual.container,
+        className,
+      )}
+    >
+      {dot && <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', visual.dot)} />}
+      {children}
+    </span>
+  );
+};
+
 export const RxBadge = ({
   required,
   compact = false,
+  size = 'default',
+  title,
+  className,
 }: {
   required: boolean;
   compact?: boolean;
-}) =>
-  required ? (
-    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200 whitespace-nowrap">
-      {compact ? 'Rx' : 'Rx - Wymagana'}
-    </span>
-  ) : (
-    <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 whitespace-nowrap">
-      {compact ? 'OTC' : 'Bez recepty (OTC)'}
-    </span>
-  );
+  size?: 'default' | 'sm';
+  title?: string;
+  className?: string;
+}) => (
+  <StatusBadge
+    variant={required ? 'purple' : 'neutral'}
+    size={size}
+    title={title}
+    className={cn(required ? 'font-semibold' : 'font-medium', className)}
+  >
+    {required
+      ? compact
+        ? 'Rx'
+        : 'Rx - Wymagana'
+      : compact
+        ? 'OTC'
+        : 'Bez recepty (OTC)'}
+  </StatusBadge>
+);
 
 export const StockBadge = ({
   qty,
@@ -47,73 +144,39 @@ export const StockBadge = ({
   showExactCount?: boolean;
   compact?: boolean;
 }) => {
-  const [style, dot, label] = compact
+  const variant: StatusBadgeVariant =
+    qty <= 0 ? 'destructive' : qty < 10 ? 'warning' : 'success';
+
+  const label = compact
     ? qty <= 0
-      ? ['bg-red-50 text-red-700 border-red-200', 'bg-red-500', '0 szt.']
-      : qty < 10
-        ? [
-            'bg-amber-50 text-amber-700 border-amber-200',
-            'bg-amber-500',
-            `${qty} szt.`,
-          ]
-        : [
-            'bg-emerald-50 text-emerald-700 border-emerald-200',
-            'bg-emerald-500',
-            `${qty} szt.`,
-          ]
+      ? '0 szt.'
+      : `${qty} szt.`
     : qty <= 0
-      ? [
-          'bg-rose-50 text-rose-700 border-rose-200',
-          'bg-rose-500',
-          showExactCount ? 'Niedostępny (0 szt.)' : 'Niedostępny',
-        ]
+      ? showExactCount
+        ? 'Niedostępny (0 szt.)'
+        : 'Niedostępny'
       : qty < 10
-        ? [
-            'bg-amber-50 text-amber-700 border-amber-200',
-            'bg-amber-500',
-            showExactCount ? `Ostatnie ${qty} szt.` : 'Ostatnie sztuki',
-          ]
-        : [
-            'bg-emerald-50 text-emerald-700 border-emerald-200',
-            'bg-emerald-500',
-            showExactCount ? `Dostępny (${qty} szt.)` : 'Dostępny',
-          ];
+        ? showExactCount
+          ? `Ostatnie ${qty} szt.`
+          : 'Ostatnie sztuki'
+        : showExactCount
+          ? `Dostępny (${qty} szt.)`
+          : 'Dostępny';
 
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border whitespace-nowrap ${style}`}
-    >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dot}`} />
+    <StatusBadge variant={variant} dot className="font-medium">
       {label}
-    </span>
+    </StatusBadge>
   );
 };
 
-const ORDER_STATUS_STYLES: Record<StatusZamowienia, { style: string; dot: string }> = {
-  NOWE: {
-    style: 'bg-sky-50 text-sky-700 border-sky-200',
-    dot: 'bg-sky-500',
-  },
-  OPLACONE: {
-    style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
-  },
-  W_REALIZACJI: {
-    style: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
-  },
-  WYSLANE: {
-    style: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
-  },
-  ZREALIZOWANE: {
-    style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
-  },
-  ANULOWANE: {
-    style: 'bg-rose-50 text-rose-700 border-rose-200',
-    dot: 'bg-rose-500',
-  },
+const ORDER_STATUS_VARIANTS: Record<StatusZamowienia, StatusBadgeVariant> = {
+  NOWE: 'info',
+  OPLACONE: 'success',
+  W_REALIZACJI: 'warning',
+  WYSLANE: 'warning',
+  ZREALIZOWANE: 'success',
+  ANULOWANE: 'destructive',
 };
 
 export const OrderStatusBadge = ({
@@ -125,95 +188,50 @@ export const OrderStatusBadge = ({
   compact?: boolean;
 }) => {
   const isAwaitingPayment = status === 'NOWE' && isPaid === false;
-  const visual = isAwaitingPayment
-    ? {
-        style: 'bg-amber-50 text-amber-700 border-amber-200',
-        dot: 'bg-amber-500',
-      }
-    : ORDER_STATUS_STYLES[status] ?? {
-        style: 'bg-slate-100 text-slate-600 border-slate-200',
-        dot: 'bg-slate-400',
-      };
+  const variant: StatusBadgeVariant = isAwaitingPayment
+    ? 'warning'
+    : ORDER_STATUS_VARIANTS[status] ?? 'neutral';
 
   const label = isAwaitingPayment
     ? PAYMENT_STATUS_LABELS.OCZEKUJACA
     : ORDER_STATUS_LABELS[status] ?? status;
 
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${visual.style}`}
-    >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${visual.dot}`} />
+    <StatusBadge variant={variant} dot>
       {label}
-    </span>
+    </StatusBadge>
   );
 };
 
 const RECEPTA_STATUS_CONFIG: Record<
   StatusRecepty,
-  { style: string; dot: string; label: string }
+  { variant: StatusBadgeVariant; label: string }
 > = {
-  NOWA: {
-    style: 'bg-sky-50 text-sky-700 border-sky-200',
-    dot: 'bg-sky-500',
-    label: 'Nowa',
-  },
-  ZWERYFIKOWANA: {
-    style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
-    label: 'Zweryfikowana',
-  },
-  ZREALIZOWANA: {
-    style: 'bg-teal-50 text-teal-700 border-teal-200',
-    dot: 'bg-teal-500',
-    label: 'Zrealizowana',
-  },
-  ODRZUCONA: {
-    style: 'bg-rose-50 text-rose-700 border-rose-200',
-    dot: 'bg-rose-500',
-    label: 'Odrzucona',
-  },
+  NOWA: { variant: 'info', label: 'Nowa' },
+  ZWERYFIKOWANA: { variant: 'success', label: 'Zweryfikowana' },
+  ZREALIZOWANA: { variant: 'success', label: 'Zrealizowana' },
+  ODRZUCONA: { variant: 'destructive', label: 'Odrzucona' },
 };
 
 export const ReceptaStatusBadge = ({ status }: { status: StatusRecepty }) => {
   const cfg = RECEPTA_STATUS_CONFIG[status] ?? {
-    style: 'bg-slate-100 text-slate-600 border-slate-200',
-    dot: 'bg-slate-400',
+    variant: 'neutral' as StatusBadgeVariant,
     label: status,
   };
 
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${cfg.style}`}>
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${cfg.dot}`} />
+    <StatusBadge variant={cfg.variant} dot>
       {cfg.label}
-    </span>
+    </StatusBadge>
   );
 };
 
-const PLATNOSC_STATUS_STYLES: Record<
-  EffectivePaymentStatus,
-  { style: string; dot: string }
-> = {
-  OCZEKUJACA: {
-    style: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
-  },
-  OPLACONA: {
-    style: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
-  },
-  NIEUDANA: {
-    style: 'bg-rose-50 text-rose-700 border-rose-200',
-    dot: 'bg-rose-500',
-  },
-  ZWROCONA: {
-    style: 'bg-slate-100 text-slate-700 border-slate-300',
-    dot: 'bg-slate-500',
-  },
-  ANULOWANA: {
-    style: 'bg-slate-100 text-slate-600 border-slate-200',
-    dot: 'bg-slate-400',
-  },
+const PLATNOSC_STATUS_VARIANTS: Record<EffectivePaymentStatus, StatusBadgeVariant> = {
+  OCZEKUJACA: 'warning',
+  OPLACONA: 'success',
+  NIEUDANA: 'destructive',
+  ZWROCONA: 'neutral',
+  ANULOWANA: 'neutral',
 };
 
 export const PlatnoscStatusBadge = ({
@@ -229,19 +247,14 @@ export const PlatnoscStatusBadge = ({
       ? resolveEffectivePaymentStatus(orderStatus, status)
       : status;
 
-  const visual = PLATNOSC_STATUS_STYLES[effectiveStatus] ?? {
-    style: 'bg-slate-100 text-slate-600 border-slate-200',
-    dot: 'bg-slate-400',
-  };
+  const variant: StatusBadgeVariant =
+    PLATNOSC_STATUS_VARIANTS[effectiveStatus] ?? 'neutral';
 
   const label = EFFECTIVE_PAYMENT_STATUS_LABELS[effectiveStatus] ?? effectiveStatus;
 
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border whitespace-nowrap ${visual.style}`}
-    >
-      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${visual.dot}`} />
+    <StatusBadge variant={variant} dot>
       {label}
-    </span>
+    </StatusBadge>
   );
 };

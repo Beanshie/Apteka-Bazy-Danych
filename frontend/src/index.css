@@ -23,6 +23,7 @@
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-destructive: var(--destructive);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
@@ -49,7 +50,7 @@
 
 :root {
   /* Paleta Systemu Aptecznego: teal-600 + slate */
-  --background: oklch(1 0 0);
+  --background: oklch(0.985 0.002 247);
   --foreground: oklch(0.208 0.042 265.755);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.208 0.042 265.755);
@@ -64,6 +65,7 @@
   --accent: oklch(0.984 0.014 180.72);
   --accent-foreground: oklch(0.511 0.096 186.391);
   --destructive: oklch(0.586 0.253 17.585);
+  --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.929 0.013 255.508);
   --input: oklch(0.929 0.013 255.508);
   --ring: oklch(0.704 0.14 182.503);
@@ -99,6 +101,7 @@
   --accent: oklch(0.279 0.041 260.031);
   --accent-foreground: oklch(0.855 0.138 181.071);
   --destructive: oklch(0.704 0.191 22.216);
+  --destructive-foreground: oklch(0.984 0.003 247.858);
   --border: oklch(1 0 0 / 12%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.704 0.14 182.503);
