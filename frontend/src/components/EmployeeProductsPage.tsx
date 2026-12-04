@@ -6,7 +6,7 @@ import { dostawcyService } from '../services/dostawcyService';
 import type { Produkt } from '../types/produkt';
 import type { Kategoria } from '../types/kategoria';
 import type { Dostawca } from '../types/dostawca';
-import { RxBadge, StockBadge } from './Badges';
+import { RxBadge, STATUS_VARIANT_STYLES, StockBadge } from './Badges';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -323,7 +323,7 @@ export const EmployeeProductsPage: React.FC = () => {
             <AlertDialogAction
               disabled={deletingBusy}
               onClick={handleConfirmDelete}
-              className="bg-rose-600 text-white hover:bg-rose-700"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {deletingBusy ? 'Usuwanie...' : 'Usuń produkt'}
             </AlertDialogAction>
@@ -356,7 +356,7 @@ export const EmployeeProductsPage: React.FC = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             {formError && (
-              <div className="bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5 text-xs text-rose-800">
+              <div className="bg-destructive/10 border border-destructive/25 rounded-xl px-3.5 py-2.5 text-xs text-destructive">
                 {formError}
               </div>
             )}
@@ -365,7 +365,7 @@ export const EmployeeProductsPage: React.FC = () => {
               <div className="sm:col-span-2">
                 <label
                   htmlFor="product-name"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1"
+                  className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1"
                 >
                   Nazwa produktu *
                 </label>
@@ -379,14 +379,14 @@ export const EmployeeProductsPage: React.FC = () => {
                     setForm({ ...form, nazwa_produktu: e.target.value })
                   }
                   placeholder="np. Ibuprom 200mg"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="w-full px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="product-category"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1"
+                  className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1"
                 >
                   Kategoria *
                 </label>
@@ -397,7 +397,7 @@ export const EmployeeProductsPage: React.FC = () => {
                   onChange={(e) =>
                     setForm({ ...form, id_kategorii: e.target.value })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="w-full px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                 >
                   <option value="">Wybierz kategorię...</option>
                   {kategorie.map((k) => (
@@ -411,7 +411,7 @@ export const EmployeeProductsPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="product-supplier"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1"
+                  className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1"
                 >
                   Dostawca *
                 </label>
@@ -422,7 +422,7 @@ export const EmployeeProductsPage: React.FC = () => {
                   onChange={(e) =>
                     setForm({ ...form, id_dostawcy: e.target.value })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="w-full px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                 >
                   <option value="">Wybierz dostawcę...</option>
                   {dostawcy.map((d) => (
@@ -436,7 +436,7 @@ export const EmployeeProductsPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="product-price"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1"
+                  className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1"
                 >
                   Cena (PLN) *
                 </label>
@@ -456,14 +456,14 @@ export const EmployeeProductsPage: React.FC = () => {
                     }))
                   }
                   placeholder="12.50"
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="w-full px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                 />
               </div>
 
               <div>
                 <label
                   htmlFor="product-stock"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1"
+                  className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1"
                 >
                   Stan magazynowy (szt.) *
                 </label>
@@ -477,19 +477,19 @@ export const EmployeeProductsPage: React.FC = () => {
                   onChange={(e) =>
                     setForm({ ...form, stan_magazynowy: e.target.value })
                   }
-                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="w-full px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                 />
               </div>
 
               <div className="sm:col-span-2">
-                <label className="inline-flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 cursor-pointer select-none">
+                <label className="inline-flex items-center gap-2 px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground/80 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={form.wymaga_recepty}
                     onChange={(e) =>
                       setForm({ ...form, wymaga_recepty: e.target.checked })
                     }
-                    className="accent-teal-600 rounded"
+                    className="accent-primary rounded"
                   />
                   <span>Wymaga recepty (Rx)</span>
                 </label>
@@ -501,14 +501,14 @@ export const EmployeeProductsPage: React.FC = () => {
                 type="button"
                 disabled={saving}
                 onClick={closeForm}
-                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50 transition-all"
+                className="px-4 py-2 rounded-xl border border-border bg-card text-sm font-medium text-foreground/80 hover:bg-muted/50 disabled:opacity-50 transition-all"
               >
                 Anuluj
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white text-sm font-semibold transition-all"
+                className="px-5 py-2 rounded-xl bg-primary hover:bg-primary/90 disabled:opacity-50 text-primary-foreground text-sm font-semibold transition-all"
               >
                 {saving
                   ? 'Zapisywanie...'
@@ -521,35 +521,35 @@ export const EmployeeProductsPage: React.FC = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Nagłówek na szarym tle */}
+      {/* Nagłówek */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-slate-900">Produkty</h1>
+        <h1 className="text-2xl font-bold text-foreground">Produkty</h1>
 
         <button
           type="button"
           onClick={openCreateForm}
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white font-medium text-sm rounded-xl shadow-sm shadow-teal-600/20 transition-all"
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-sm rounded-xl shadow-sm shadow-primary/20 transition-all"
         >
           + Dodaj produkt
         </button>
       </div>
 
       {/* Filtry */}
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+      <div className="bg-card rounded-2xl p-4 shadow-sm border border-border/80">
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Szukaj po nazwie lub ID produktu..."
-            className="flex-1 min-w-[220px] px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            className="flex-1 min-w-[220px] px-3.5 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
           />
 
           <select
             aria-label="Filtruj według kategorii"
             value={selectedKategoria}
             onChange={(e) => setSelectedKategoria(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            className="px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
           >
             <option value="">Wszystkie kategorie</option>
             {kategorie.map((k) => (
@@ -559,12 +559,12 @@ export const EmployeeProductsPage: React.FC = () => {
             ))}
           </select>
 
-          <label className="inline-flex items-center gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 cursor-pointer select-none">
+          <label className="inline-flex items-center gap-2 px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground/80 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={onlyLowStock}
               onChange={(e) => setOnlyLowStock(e.target.checked)}
-              className="accent-teal-600 rounded"
+              className="accent-primary rounded"
             />
             <span>Niski stan (&lt; 10 szt.)</span>
           </label>
@@ -577,7 +577,7 @@ export const EmployeeProductsPage: React.FC = () => {
                 setSelectedKategoria('');
                 setOnlyLowStock(false);
               }}
-              className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-rose-600 rounded-xl border border-slate-200 hover:bg-slate-50"
+              className="px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-destructive rounded-xl border border-border hover:bg-muted/50"
             >
               Wyczyść filtry
             </button>
@@ -587,12 +587,12 @@ export const EmployeeProductsPage: React.FC = () => {
 
       {/* Komunikaty */}
       {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm text-rose-800 flex items-center justify-between gap-4">
+        <div className="bg-destructive/10 border border-destructive/25 rounded-2xl p-4 text-sm text-destructive flex items-center justify-between gap-4">
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="text-xs font-semibold text-rose-700 hover:underline whitespace-nowrap"
+            className="text-xs font-semibold hover:underline whitespace-nowrap"
           >
             Zamknij
           </button>
@@ -600,12 +600,14 @@ export const EmployeeProductsPage: React.FC = () => {
       )}
 
       {successMsg && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-sm text-emerald-800 flex items-center justify-between gap-4">
+        <div
+          className={`border rounded-2xl p-4 text-sm flex items-center justify-between gap-4 ${STATUS_VARIANT_STYLES.success.container}`}
+        >
           <span>{successMsg}</span>
           <button
             type="button"
             onClick={() => setSuccessMsg(null)}
-            className="text-xs font-semibold text-emerald-700 hover:underline whitespace-nowrap"
+            className="text-xs font-semibold hover:underline whitespace-nowrap"
           >
             Zamknij
           </button>
@@ -613,25 +615,25 @@ export const EmployeeProductsPage: React.FC = () => {
       )}
 
       {/* Tabela produktów */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
         <div className="overflow-x-auto relative min-h-[260px]">
           {loading && (
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
-              <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-medium text-slate-600">
+            <div className="absolute inset-0 bg-card/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
+              <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+              <p className="text-sm font-medium text-muted-foreground">
                 Ładowanie katalogu...
               </p>
             </div>
           )}
 
           {!loading && filtered.length === 0 ? (
-            <div className="py-16 text-center text-sm text-slate-500">
+            <div className="py-16 text-center text-sm text-muted-foreground">
               Brak produktów spełniających kryteria wyszukiwania.
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <th className="py-3.5 px-4">ID</th>
                   <th className="py-3.5 px-4">Nazwa produktu</th>
                   <th className="py-3.5 px-4">Kategoria</th>
@@ -642,7 +644,7 @@ export const EmployeeProductsPage: React.FC = () => {
                   <th className="py-3.5 px-4 text-right">Akcje</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-border/60 text-sm">
                 {filtered.map((produkt) => {
                   const kat = kategorieMap[produkt.id_kategorii];
                   const dost = dostawcyMap[produkt.id_dostawcy];
@@ -651,21 +653,21 @@ export const EmployeeProductsPage: React.FC = () => {
                   return (
                     <tr
                       key={produkt.id_produktu}
-                      className="hover:bg-slate-50/60"
+                      className="hover:bg-muted/50"
                     >
-                      <td className="py-3.5 px-4 font-mono text-xs text-slate-500 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground whitespace-nowrap">
                         #{produkt.id_produktu}
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-900">
+                      <td className="py-3.5 px-4 font-semibold text-card-foreground">
                         {produkt.nazwa_produktu}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600">
+                      <td className="py-3.5 px-4 text-muted-foreground">
                         {kat ? kat.nazwa_kategorii : `#${produkt.id_kategorii}`}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600">
+                      <td className="py-3.5 px-4 text-muted-foreground">
                         {dost ? dost.nazwa_firmy : `#${produkt.id_dostawcy}`}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-medium text-slate-900 whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-right font-medium text-card-foreground whitespace-nowrap">
                         {zl(Number(produkt.cena))}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -682,7 +684,7 @@ export const EmployeeProductsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEditForm(produkt)}
-                            className="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-all"
+                            className="px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground/80 text-xs font-semibold transition-all"
                           >
                             Edytuj
                           </button>
@@ -690,7 +692,7 @@ export const EmployeeProductsPage: React.FC = () => {
                             type="button"
                             disabled={isDeleting}
                             onClick={() => setDeleteTarget(produkt)}
-                            className="px-2.5 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-40 text-rose-700 text-xs font-semibold transition-all"
+                            className="px-2.5 py-1.5 rounded-lg border border-destructive/30 bg-destructive/10 hover:bg-destructive/15 disabled:opacity-40 text-destructive text-xs font-semibold transition-all"
                           >
                             {isDeleting ? '...' : 'Usuń'}
                           </button>
@@ -704,7 +706,7 @@ export const EmployeeProductsPage: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-slate-50/50 px-4 py-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-muted/50 px-4 py-3 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
           <span>
             Wyświetlono {filtered.length} z {produkty.length} produktów
           </span>

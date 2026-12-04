@@ -20,6 +20,7 @@ import {
   OrderStatusBadge,
   PlatnoscStatusBadge,
   ReceptaStatusBadge,
+  STATUS_VARIANT_STYLES,
   StockBadge,
   resolveEffectivePaymentStatus,
 } from './Badges';
@@ -348,15 +349,15 @@ export const EmployeeReportsPage: React.FC = () => {
 
   return (
     <div className="space-y-5">
-      {/* Nagłówek z filtrem dat i eksportem CSV bezpośrednio na szarym tle */}
+      {/* Nagłówek z filtrem dat i eksportem CSV */}
       <div className="flex flex-col lg:flex-row gap-4 justify-between items-start lg:items-center">
-        <h1 className="text-2xl font-bold text-slate-900">Raporty</h1>
+        <h1 className="text-2xl font-bold text-foreground">Raporty</h1>
 
         <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto lg:justify-end">
           <div
             role="group"
             aria-label="Zakres dat raportu"
-            className="inline-flex flex-wrap items-center rounded-xl bg-slate-200/70 p-1 gap-0.5"
+            className="inline-flex flex-wrap items-center rounded-xl bg-muted p-1 gap-0.5"
           >
             {DATE_RANGE_OPTIONS.map((opt) => {
               const active = dateRange === opt.key;
@@ -367,8 +368,8 @@ export const EmployeeReportsPage: React.FC = () => {
                   onClick={() => setDateRange(opt.key)}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
                     active
-                      ? 'bg-white text-teal-700 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-card text-primary shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {opt.label}
@@ -381,7 +382,7 @@ export const EmployeeReportsPage: React.FC = () => {
             type="button"
             onClick={handleExportCsv}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 disabled:opacity-50 text-slate-700 text-xs font-semibold shadow-xs transition-all whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-card hover:bg-muted/50 disabled:opacity-50 text-foreground/80 text-xs font-semibold shadow-xs transition-all whitespace-nowrap"
           >
             Eksportuj CSV
           </button>
@@ -389,12 +390,12 @@ export const EmployeeReportsPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm text-rose-800 flex items-center justify-between gap-4">
+        <div className="bg-destructive/10 border border-destructive/25 rounded-2xl p-4 text-sm text-destructive flex items-center justify-between gap-4">
           <span>{error}</span>
           <button
             type="button"
             onClick={load}
-            className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold"
+            className="px-3 py-1.5 rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground text-xs font-semibold"
           >
             Spróbuj ponownie
           </button>
@@ -402,9 +403,9 @@ export const EmployeeReportsPage: React.FC = () => {
       )}
 
       {loading ? (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-20 flex flex-col items-center justify-center gap-3">
-          <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-medium text-slate-600">
+        <div className="bg-card rounded-2xl shadow-sm border border-border/80 py-20 flex flex-col items-center justify-center gap-3">
+          <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-medium text-muted-foreground">
             Generowanie zestawień raportowych...
           </p>
         </div>
@@ -412,75 +413,77 @@ export const EmployeeReportsPage: React.FC = () => {
         <>
           {/* Sekcja 1: Karty KPI */}
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-5 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Łączny przychód
               </p>
-              <p className="text-2xl font-bold text-teal-700 tabular-nums">
+              <p className="text-2xl font-bold text-primary tabular-nums">
                 {zl(kpi.totalRevenue)}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Opłacone zamówienia: {kpi.paidOrdersCount}
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-5 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Liczba zamówień
               </p>
-              <p className="text-2xl font-bold text-slate-900 tabular-nums">
+              <p className="text-2xl font-bold text-card-foreground tabular-nums">
                 {kpi.totalOrders}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 W toku: {kpi.inProgressOrders} • Zrealizowane:{' '}
                 {kpi.completedOrders}
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-5 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Produkty do uzupełnienia
               </p>
               <p
                 className={`text-2xl font-bold tabular-nums ${
                   kpi.lowStockCount === 0
-                    ? 'text-emerald-600'
+                    ? STATUS_VARIANT_STYLES.success.text
                     : kpi.outOfStockCount > 0
-                      ? 'text-rose-600'
-                      : 'text-amber-600'
+                      ? STATUS_VARIANT_STYLES.destructive.text
+                      : STATUS_VARIANT_STYLES.warning.text
                 }`}
               >
                 {kpi.lowStockCount}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 {kpi.lowStockCount === 0
                   ? 'Wszystkie produkty dostępne'
                   : `Stan < 10 szt. (brak na stanie: ${kpi.outOfStockCount})`}
               </p>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-5 space-y-1">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Recepty do weryfikacji
               </p>
-              <p className="text-2xl font-bold text-sky-700 tabular-nums">
+              <p
+                className={`text-2xl font-bold tabular-nums ${STATUS_VARIANT_STYLES.info.text}`}
+              >
                 {kpi.pendingRecepty}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Oczekujące na weryfikację • łącznie: {kpi.totalRecepty}
               </p>
             </div>
           </section>
 
           {/* Sekcja 2: Przychód i liczba zamówień wg statusu (jedyna sekcja z paskiem postępu) */}
-          <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">
+          <section className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
+            <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between">
+              <h3 className="text-base font-bold text-card-foreground">
                 Przychód i liczba zamówień wg statusu
               </h3>
               <Link
                 to="/panel/zamowienia"
-                className="text-xs font-semibold text-teal-700 hover:underline"
+                className="text-xs font-semibold text-primary hover:underline"
               >
                 Zamówienia →
               </Link>
@@ -489,34 +492,34 @@ export const EmployeeReportsPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                  <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     <th className="py-3 px-6">Status</th>
                     <th className="py-3 px-6 text-right">Liczba zamówień</th>
                     <th className="py-3 px-6 text-right">Łączna wartość</th>
                     <th className="py-3 px-6 w-56">Udział procentowy</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
+                <tbody className="divide-y divide-border/60 text-sm">
                   {ordersByStatus.map((row) => (
-                    <tr key={row.status} className="hover:bg-slate-50/60">
+                    <tr key={row.status} className="hover:bg-muted/50">
                       <td className="py-3.5 px-6 whitespace-nowrap">
                         <OrderStatusBadge status={row.status} />
                       </td>
-                      <td className="py-3.5 px-6 text-right font-medium text-slate-900 tabular-nums">
+                      <td className="py-3.5 px-6 text-right font-medium text-card-foreground tabular-nums">
                         {row.count}
                       </td>
-                      <td className="py-3.5 px-6 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                      <td className="py-3.5 px-6 text-right font-semibold text-card-foreground tabular-nums whitespace-nowrap">
                         {zl(row.sum)}
                       </td>
                       <td className="py-3.5 px-6">
                         <div className="flex items-center gap-3">
-                          <div className="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
                             <div
-                              className="h-full bg-teal-600 rounded-full"
+                              className="h-full bg-primary rounded-full"
                               style={{ width: `${row.share.toFixed(1)}%` }}
                             />
                           </div>
-                          <span className="text-xs font-medium text-slate-600 tabular-nums w-12 text-right">
+                          <span className="text-xs font-medium text-muted-foreground tabular-nums w-12 text-right">
                             {row.share.toFixed(1)}%
                           </span>
                         </div>
@@ -530,14 +533,14 @@ export const EmployeeReportsPage: React.FC = () => {
 
           {/* Sekcja 3: Alert niskiego stanu magazynowego — renderowany wyłącznie gdy są braki */}
           {lowStockProducts.length > 0 && (
-            <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900">
+            <section className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
+              <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between">
+                <h3 className="text-base font-bold text-card-foreground">
                   Alert niskiego stanu magazynowego (&lt; 10 szt.)
                 </h3>
                 <Link
                   to="/panel/produkty"
-                  className="text-xs font-semibold text-teal-700 hover:underline"
+                  className="text-xs font-semibold text-primary hover:underline"
                 >
                   Produkty →
                 </Link>
@@ -546,7 +549,7 @@ export const EmployeeReportsPage: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       <th className="py-3 px-6">ID</th>
                       <th className="py-3 px-6">Nazwa produktu</th>
                       <th className="py-3 px-6">Kategoria</th>
@@ -554,27 +557,27 @@ export const EmployeeReportsPage: React.FC = () => {
                       <th className="py-3 px-6 text-right">Cena</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 text-sm">
+                  <tbody className="divide-y divide-border/60 text-sm">
                     {lowStockProducts.map((p) => {
                       const kat = kategorieMap[p.id_kategorii];
                       return (
                         <tr
                           key={p.id_produktu}
-                          className="hover:bg-slate-50/60"
+                          className="hover:bg-muted/50"
                         >
-                          <td className="py-3.5 px-6 font-mono text-xs text-slate-500 whitespace-nowrap">
+                          <td className="py-3.5 px-6 font-mono text-xs text-muted-foreground whitespace-nowrap">
                             #{p.id_produktu}
                           </td>
-                          <td className="py-3.5 px-6 font-semibold text-slate-900">
+                          <td className="py-3.5 px-6 font-semibold text-card-foreground">
                             {p.nazwa_produktu}
                           </td>
-                          <td className="py-3.5 px-6 text-slate-600">
+                          <td className="py-3.5 px-6 text-muted-foreground">
                             {kat ? kat.nazwa_kategorii : `#${p.id_kategorii}`}
                           </td>
                           <td className="py-3.5 px-6 whitespace-nowrap">
                             <StockBadge qty={p.stan_magazynowy ?? 0} compact />
                           </td>
-                          <td className="py-3.5 px-6 text-right font-medium text-slate-900 tabular-nums whitespace-nowrap">
+                          <td className="py-3.5 px-6 text-right font-medium text-card-foreground tabular-nums whitespace-nowrap">
                             {zl(Number(p.cena))}
                           </td>
                         </tr>
@@ -589,59 +592,59 @@ export const EmployeeReportsPage: React.FC = () => {
           {/* Sekcja 4 i 5: Top Klienci + Podsumowanie recept i płatności */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             {/* Sekcja 4: Top Klienci */}
-            <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-                <h3 className="text-base font-bold text-slate-900">
+            <section className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
+              <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between">
+                <h3 className="text-base font-bold text-card-foreground">
                   Top klienci wg wartości zamówień
                 </h3>
                 <Link
                   to="/panel/klienci"
-                  className="text-xs font-semibold text-teal-700 hover:underline"
+                  className="text-xs font-semibold text-primary hover:underline"
                 >
                   Klienci →
                 </Link>
               </div>
 
               {topClients.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-500">
+                <div className="p-8 text-center text-sm text-muted-foreground">
                   Brak nieanulowanych zamówień w wybranym okresie.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         <th className="py-3 px-5">Klient</th>
                         <th className="py-3 px-5 text-right">Zamówienia</th>
                         <th className="py-3 px-5 text-right">Łączna kwota</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 text-sm">
+                    <tbody className="divide-y divide-border/60 text-sm">
                       {topClients.map((row) => (
                         <tr
                           key={row.idKlienta}
-                          className="hover:bg-slate-50/60"
+                          className="hover:bg-muted/50"
                         >
                           <td className="py-3.5 px-5">
                             {row.klient ? (
                               <div>
-                                <p className="font-semibold text-slate-900">
+                                <p className="font-semibold text-card-foreground">
                                   {row.klient.imie} {row.klient.nazwisko}
                                 </p>
-                                <p className="text-xs text-slate-500">
+                                <p className="text-xs text-muted-foreground">
                                   {row.klient.email}
                                 </p>
                               </div>
                             ) : (
-                              <span className="font-mono text-xs text-slate-500">
+                              <span className="font-mono text-xs text-muted-foreground">
                                 Klient #{row.idKlienta}
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-5 text-right font-medium text-slate-700 tabular-nums">
+                          <td className="py-3.5 px-5 text-right font-medium text-foreground/80 tabular-nums">
                             {row.count}
                           </td>
-                          <td className="py-3.5 px-5 text-right font-bold text-teal-700 tabular-nums whitespace-nowrap">
+                          <td className="py-3.5 px-5 text-right font-bold text-primary tabular-nums whitespace-nowrap">
                             {zl(row.total)}
                           </td>
                         </tr>
@@ -654,20 +657,20 @@ export const EmployeeReportsPage: React.FC = () => {
 
             {/* Sekcja 5: Podsumowanie recept i płatności (bez zbędnych pasków postępu) */}
             <div className="space-y-6">
-              <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
-                  <h3 className="text-base font-bold text-slate-900">
+              <section className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
+                <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between">
+                  <h3 className="text-base font-bold text-card-foreground">
                     Podsumowanie recept wg statusu
                   </h3>
                   <Link
                     to="/panel/recepty"
-                    className="text-xs font-semibold text-teal-700 hover:underline"
+                    className="text-xs font-semibold text-primary hover:underline"
                   >
                     Recepty →
                   </Link>
                 </div>
 
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-border/60">
                   {receptyByStatus.map((row) => (
                     <li
                       key={row.status}
@@ -675,10 +678,10 @@ export const EmployeeReportsPage: React.FC = () => {
                     >
                       <ReceptaStatusBadge status={row.status} />
                       <div className="flex items-center gap-3 tabular-nums">
-                        <span className="font-semibold text-slate-900">
+                        <span className="font-semibold text-card-foreground">
                           {row.count}
                         </span>
-                        <span className="text-xs text-slate-500 w-12 text-right">
+                        <span className="text-xs text-muted-foreground w-12 text-right">
                           {row.share.toFixed(0)}%
                         </span>
                       </div>
@@ -687,14 +690,14 @@ export const EmployeeReportsPage: React.FC = () => {
                 </ul>
               </section>
 
-              <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
-                <div className="px-6 py-4 border-b border-slate-100">
-                  <h3 className="text-base font-bold text-slate-900">
+              <section className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
+                <div className="px-6 py-4 border-b border-border/60">
+                  <h3 className="text-base font-bold text-card-foreground">
                     Podsumowanie płatności wg statusu
                   </h3>
                 </div>
 
-                <ul className="divide-y divide-slate-100">
+                <ul className="divide-y divide-border/60">
                   {platnosciByStatus.map((row) => (
                     <li
                       key={row.status}
@@ -702,10 +705,10 @@ export const EmployeeReportsPage: React.FC = () => {
                     >
                       <PlatnoscStatusBadge status={row.status} />
                       <div className="flex items-center gap-4 tabular-nums">
-                        <span className="text-xs text-slate-500">
+                        <span className="text-xs text-muted-foreground">
                           {row.count} ({row.share.toFixed(0)}%)
                         </span>
-                        <span className="font-semibold text-slate-900 w-24 text-right whitespace-nowrap">
+                        <span className="font-semibold text-card-foreground w-24 text-right whitespace-nowrap">
                           {zl(row.sum)}
                         </span>
                       </div>

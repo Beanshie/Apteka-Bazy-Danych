@@ -13,6 +13,7 @@ import {
   ORDER_STATUS_OPTIONS,
   OrderStatusBadge,
   PlatnoscStatusBadge,
+  RxBadge,
   resolveEffectivePaymentStatus,
 } from './Badges';
 import { formatDateCompactPl, zl } from '../utils/format';
@@ -134,24 +135,24 @@ export const EmployeeOrdersPage: React.FC = () => {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-slate-900">Zamówienia</h1>
+        <h1 className="text-2xl font-bold text-foreground">Zamówienia</h1>
       </div>
 
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+      <div className="bg-card rounded-2xl p-4 shadow-sm border border-border/80">
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Szukaj numer zamówienia lub klienta"
-            className="flex-1 min-w-[240px] px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            className="flex-1 min-w-[240px] px-3.5 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
           />
 
           <select
             aria-label="Filtruj status realizacji"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            className="px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
           >
             <option value="">Status realizacji: Wszystkie</option>
             {ORDER_STATUS_OPTIONS.map((s) => (
@@ -165,7 +166,7 @@ export const EmployeeOrdersPage: React.FC = () => {
             aria-label="Filtruj status płatności"
             value={paymentFilter}
             onChange={(e) => setPaymentFilter(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            className="px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
           >
             <option value="">Status płatności: Wszystkie</option>
             {EFFECTIVE_PAYMENT_STATUS_OPTIONS.map((s) => (
@@ -183,7 +184,7 @@ export const EmployeeOrdersPage: React.FC = () => {
                 setStatusFilter('');
                 setPaymentFilter('');
               }}
-              className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-rose-600 rounded-xl border border-slate-200 hover:bg-slate-50"
+              className="px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-destructive rounded-xl border border-border hover:bg-muted/50"
             >
               Wyczyść filtry
             </button>
@@ -192,37 +193,37 @@ export const EmployeeOrdersPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm text-rose-800 flex items-center justify-between gap-4">
+        <div className="bg-destructive/10 border border-destructive/25 rounded-2xl p-4 text-sm text-destructive flex items-center justify-between gap-4">
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="text-xs font-semibold text-rose-700 hover:underline whitespace-nowrap"
+            className="text-xs font-semibold hover:underline whitespace-nowrap"
           >
             Zamknij
           </button>
         </div>
       )}
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
         <div className="overflow-x-auto relative min-h-[260px]">
           {loading && (
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
-              <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-medium text-slate-600">
+            <div className="absolute inset-0 bg-card/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
+              <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+              <p className="text-sm font-medium text-muted-foreground">
                 Ładowanie zamówień...
               </p>
             </div>
           )}
 
           {!loading && filtered.length === 0 ? (
-            <div className="py-16 text-center text-sm text-slate-500">
+            <div className="py-16 text-center text-sm text-muted-foreground">
               Brak zamówień spełniających kryteria wyszukiwania.
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <th className="py-3.5 px-4 whitespace-nowrap">Nr zamówienia</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">Klient</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">Data</th>
@@ -238,7 +239,7 @@ export const EmployeeOrdersPage: React.FC = () => {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-border/60 text-sm">
                 {filtered.map((zamowienie) => {
                   const klient = klienciMap[zamowienie.id_klienta];
                   const platnosc = platnosciMap[zamowienie.id_zamowienia];
@@ -254,18 +255,19 @@ export const EmployeeOrdersPage: React.FC = () => {
                       onClick={() =>
                         navigate(`/zamowienia/${zamowienie.id_zamowienia}`)
                       }
-                      className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                      className="hover:bg-muted/50 transition-colors cursor-pointer"
                     >
-                      <td className="py-3.5 px-4 font-mono font-semibold text-slate-900 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono font-semibold text-card-foreground whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
                           <span>{zamowienie.id_zamowienia}</span>
                           {hasRx && (
-                            <span
+                            <RxBadge
+                              required
+                              compact
+                              size="sm"
                               title="Zamówienie zawiera leki na receptę"
-                              className="inline-flex items-center px-1.5 py-0.5 rounded font-sans text-[11px] font-semibold bg-purple-100 text-purple-700 border border-purple-200 leading-none"
-                            >
-                              Rx
-                            </span>
+                              className="font-sans"
+                            />
                           )}
                         </div>
                       </td>
@@ -274,19 +276,19 @@ export const EmployeeOrdersPage: React.FC = () => {
                         title={klient?.email}
                       >
                         {klient ? (
-                          <span className="font-medium text-slate-900">
+                          <span className="font-medium text-card-foreground">
                             {klient.imie} {klient.nazwisko}
                           </span>
                         ) : (
-                          <span className="font-mono text-xs text-slate-500">
+                          <span className="font-mono text-xs text-muted-foreground">
                             Klient #{zamowienie.id_klienta}
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-slate-600 whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-xs text-muted-foreground whitespace-nowrap">
                         {formatDateCompactPl(zamowienie.data_zamowienia)}
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-semibold text-card-foreground whitespace-nowrap">
                         {zl(zamowienie.suma_calkowita)}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -301,7 +303,7 @@ export const EmployeeOrdersPage: React.FC = () => {
                       >
                         <Link
                           to={`/zamowienia/${zamowienie.id_zamowienia}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-teal-700 hover:bg-teal-50 hover:border-teal-200 transition-all"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border text-xs font-semibold text-primary hover:bg-accent hover:border-primary/30 transition-all"
                         >
                           Szczegóły →
                         </Link>
@@ -314,7 +316,7 @@ export const EmployeeOrdersPage: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-slate-50/50 px-4 py-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-muted/50 px-4 py-3 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
           <span>
             Wyświetlono {filtered.length} z {zamowienia.length} zamówień
           </span>

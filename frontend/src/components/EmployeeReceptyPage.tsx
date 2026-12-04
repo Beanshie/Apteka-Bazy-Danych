@@ -207,7 +207,7 @@ export const EmployeeReceptyPage: React.FC = () => {
           <div className="space-y-1.5">
             <label
               htmlFor="reject-prescription-reason"
-              className="block text-xs font-semibold text-slate-600"
+              className="block text-xs font-semibold text-muted-foreground"
             >
               Powód odrzucenia (opcjonalnie)
             </label>
@@ -218,7 +218,7 @@ export const EmployeeReceptyPage: React.FC = () => {
               disabled={rejectingBusy}
               onChange={(e) => setRejectReason(e.target.value)}
               placeholder="np. Nieczytelny kod, niezgodny PESEL lub przekroczony termin realizacji..."
-              className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-400 resize-none disabled:opacity-50"
+              className="w-full px-3 py-2 bg-background border border-input rounded-lg text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-destructive/20 focus:border-destructive resize-none disabled:opacity-50"
             />
           </div>
 
@@ -227,7 +227,7 @@ export const EmployeeReceptyPage: React.FC = () => {
             <AlertDialogAction
               disabled={rejectingBusy}
               onClick={handleConfirmReject}
-              className="bg-rose-600 text-white hover:bg-rose-700"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               {rejectingBusy ? 'Odrzucanie...' : 'Odrzuć receptę'}
             </AlertDialogAction>
@@ -236,24 +236,24 @@ export const EmployeeReceptyPage: React.FC = () => {
       </AlertDialog>
 
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-slate-900">Recepty</h1>
+        <h1 className="text-2xl font-bold text-foreground">Recepty</h1>
       </div>
 
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+      <div className="bg-card rounded-2xl p-4 shadow-sm border border-border/80">
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Szukaj po kodzie recepty, PESEL, numerze zamówienia lub kliencie..."
-            className="flex-1 min-w-[220px] px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            className="flex-1 min-w-[220px] px-3.5 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
           />
 
           <select
             aria-label="Filtruj status recepty"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            className="px-3 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
           >
             <option value="">Wszystkie statusy</option>
             {RECEPTA_STATUSES.map((s) => (
@@ -270,7 +270,7 @@ export const EmployeeReceptyPage: React.FC = () => {
                 setQuery('');
                 setStatusFilter('');
               }}
-              className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-rose-600 rounded-xl border border-slate-200 hover:bg-slate-50"
+              className="px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-destructive rounded-xl border border-border hover:bg-muted/50"
             >
               Wyczyść filtry
             </button>
@@ -279,37 +279,37 @@ export const EmployeeReceptyPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm text-rose-800 flex items-center justify-between gap-4">
+        <div className="bg-destructive/10 border border-destructive/25 rounded-2xl p-4 text-sm text-destructive flex items-center justify-between gap-4">
           <span>{error}</span>
           <button
             type="button"
             onClick={() => setError(null)}
-            className="text-xs font-semibold text-rose-700 hover:underline"
+            className="text-xs font-semibold hover:underline"
           >
             Zamknij
           </button>
         </div>
       )}
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
         <div className="overflow-x-auto relative min-h-[240px]">
           {loading && (
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
-              <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-medium text-slate-600">
+            <div className="absolute inset-0 bg-card/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
+              <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+              <p className="text-sm font-medium text-muted-foreground">
                 Ładowanie recept...
               </p>
             </div>
           )}
 
           {!loading && filtered.length === 0 ? (
-            <div className="py-16 text-center text-sm text-slate-500">
+            <div className="py-16 text-center text-sm text-muted-foreground">
               Brak recept spełniających kryteria wyszukiwania.
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <th className="py-3.5 px-4 whitespace-nowrap">ID</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">Kod recepty</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">PESEL pacjenta</th>
@@ -319,7 +319,7 @@ export const EmployeeReceptyPage: React.FC = () => {
                   <th className="py-3.5 px-4 text-right whitespace-nowrap">Akcje</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-border/60 text-sm">
                 {filtered.map((recepta) => {
                   const klient = klienciMap[recepta.id_klienta];
                   const linkedOrders = receptaOrdersMap[recepta.id_recepty] ?? [];
@@ -328,29 +328,29 @@ export const EmployeeReceptyPage: React.FC = () => {
                   return (
                     <tr
                       key={recepta.id_recepty}
-                      className="hover:bg-slate-50/60"
+                      className="hover:bg-muted/50"
                     >
-                      <td className="py-3.5 px-4 font-mono text-xs text-slate-500 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground whitespace-nowrap">
                         #{recepta.id_recepty}
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-semibold text-slate-900 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono font-semibold text-card-foreground whitespace-nowrap">
                         {recepta.kod_recepty}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-slate-700 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono text-foreground/80 whitespace-nowrap">
                         {recepta.pesel_pacjenta}
                       </td>
                       <td className="py-3.5 px-4">
                         {klient ? (
                           <div>
-                            <p className="font-medium text-slate-900 whitespace-nowrap">
+                            <p className="font-medium text-card-foreground whitespace-nowrap">
                               {klient.imie} {klient.nazwisko}
                             </p>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-muted-foreground">
                               {klient.email}
                             </p>
                           </div>
                         ) : (
-                          <span className="font-mono text-xs text-slate-500">
+                          <span className="font-mono text-xs text-muted-foreground">
                             Klient #{recepta.id_klienta}
                           </span>
                         )}
@@ -362,14 +362,14 @@ export const EmployeeReceptyPage: React.FC = () => {
                               <Link
                                 key={orderId}
                                 to={`/zamowienia/${orderId}`}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-semibold text-teal-700 hover:bg-teal-50 hover:border-teal-200 transition-all"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-xs font-semibold text-primary hover:bg-accent hover:border-primary/30 transition-all"
                               >
                                 Zamówienie {orderId} →
                               </Link>
                             ))}
                           </div>
                         ) : (
-                          <span className="text-xs text-slate-400">—</span>
+                          <span className="text-xs text-muted-foreground">—</span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -384,7 +384,7 @@ export const EmployeeReceptyPage: React.FC = () => {
                               onClick={() =>
                                 handleStatusChange(recepta, 'ZWERYFIKOWANA')
                               }
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-semibold transition-all"
+                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-primary-foreground text-xs font-semibold transition-all"
                             >
                               {busy ? 'Zapisywanie...' : 'Zweryfikuj'}
                             </button>
@@ -395,7 +395,7 @@ export const EmployeeReceptyPage: React.FC = () => {
                                 setRejectReason('');
                                 setRejectTarget(recepta);
                               }}
-                              className="ml-3 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 disabled:opacity-40 text-rose-600 text-xs font-semibold transition-all"
+                              className="ml-3 px-2.5 py-1.5 rounded-lg border border-destructive/30 bg-card hover:bg-destructive/10 disabled:opacity-40 text-destructive text-xs font-semibold transition-all"
                             >
                               Odrzuć
                             </button>
@@ -408,7 +408,7 @@ export const EmployeeReceptyPage: React.FC = () => {
                               onClick={() =>
                                 handleStatusChange(recepta, 'ZREALIZOWANA')
                               }
-                              className="px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 disabled:opacity-40 text-white text-xs font-semibold transition-all"
+                              className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-40 text-primary-foreground text-xs font-semibold transition-all"
                             >
                               {busy ? 'Zapisywanie...' : 'Zrealizuj'}
                             </button>
@@ -419,13 +419,13 @@ export const EmployeeReceptyPage: React.FC = () => {
                                 setRejectReason('');
                                 setRejectTarget(recepta);
                               }}
-                              className="ml-3 px-2.5 py-1.5 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 disabled:opacity-40 text-rose-600 text-xs font-semibold transition-all"
+                              className="ml-3 px-2.5 py-1.5 rounded-lg border border-destructive/30 bg-card hover:bg-destructive/10 disabled:opacity-40 text-destructive text-xs font-semibold transition-all"
                             >
                               Odrzuć
                             </button>
                           </div>
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-muted-foreground">—</span>
                         )}
                       </td>
                     </tr>
@@ -436,7 +436,7 @@ export const EmployeeReceptyPage: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-slate-50/50 px-4 py-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-muted/50 px-4 py-3 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
           <span>
             Wyświetlono {filtered.length} z {recepty.length} recept
           </span>

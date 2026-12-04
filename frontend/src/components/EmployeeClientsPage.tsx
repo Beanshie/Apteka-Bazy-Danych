@@ -166,11 +166,11 @@ export const EmployeeClientsPage: React.FC = () => {
         >
           {selectedKlient && (
             <>
-              <SheetHeader className="px-5 py-4 pr-12 border-b border-slate-200 bg-slate-50/70">
-                <SheetTitle className="text-base font-bold text-slate-900">
+              <SheetHeader className="px-5 py-4 pr-12 border-b border-border bg-muted/50">
+                <SheetTitle className="text-base font-bold text-card-foreground">
                   {selectedKlient.imie} {selectedKlient.nazwisko}
                 </SheetTitle>
-                <SheetDescription className="text-xs text-slate-600 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                <SheetDescription className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-0.5">
                   <span>{selectedKlient.email}</span>
                   {selectedKlient.telefon && (
                     <span className="tabular-nums">
@@ -183,8 +183,8 @@ export const EmployeeClientsPage: React.FC = () => {
               <div className="p-5 space-y-5">
                 {loadingDetails ? (
                   <div className="py-12 flex flex-col items-center justify-center gap-2.5">
-                    <div className="w-6 h-6 border-2 border-teal-600 border-t-transparent rounded-full animate-spin" />
-                    <span className="text-xs text-slate-600">
+                    <div className="w-6 h-6 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+                    <span className="text-xs text-muted-foreground">
                       Pobieranie danych klienta...
                     </span>
                   </div>
@@ -192,36 +192,36 @@ export const EmployeeClientsPage: React.FC = () => {
                   <>
                     {/* Sekcja: Zamówienia */}
                     <section className="space-y-2.5">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Zamówienia ({zamowienia.length})
                       </h3>
                       {ordersError ? (
-                        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                        <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/25 text-xs text-destructive">
                           {ordersError}
                         </div>
                       ) : zamowienia.length === 0 ? (
-                        <p className="text-xs text-slate-400">Brak zamówień</p>
+                        <p className="text-xs text-muted-foreground">Brak zamówień</p>
                       ) : (
                         <ul className="space-y-2">
                           {zamowienia.map((z) => (
                             <li
                               key={z.id_zamowienia}
-                              className="p-3 rounded-lg bg-slate-50/70 border border-slate-200 text-xs space-y-1.5"
+                              className="p-3 rounded-lg bg-muted/50 border border-border text-xs space-y-1.5"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <Link
                                   to={`/zamowienia/${z.id_zamowienia}`}
                                   onClick={closeClientSheet}
-                                  className="font-sans font-medium text-teal-700 hover:underline"
+                                  className="font-sans font-medium text-primary hover:underline"
                                 >
                                   Zamówienie {z.id_zamowienia} →
                                 </Link>
-                                <span className="font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                                <span className="font-semibold text-card-foreground tabular-nums whitespace-nowrap">
                                   {zl(Number(z.suma_calkowita))}
                                 </span>
                               </div>
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-slate-500 tabular-nums">
+                                <span className="text-muted-foreground tabular-nums">
                                   {formatDateShortPl(z.data_zamowienia)}
                                 </span>
                                 <OrderStatusBadge status={z.status_zamowienia} />
@@ -233,16 +233,16 @@ export const EmployeeClientsPage: React.FC = () => {
                     </section>
 
                     {/* Sekcja: Zapisane adresy */}
-                    <section className="space-y-2.5 pt-4 border-t border-slate-100">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <section className="space-y-2.5 pt-4 border-t border-border/60">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Zapisane adresy ({adresy.length})
                       </h3>
                       {addressesError ? (
-                        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                        <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/25 text-xs text-destructive">
                           {addressesError}
                         </div>
                       ) : adresy.length === 0 ? (
-                        <p className="text-xs text-slate-400">
+                        <p className="text-xs text-muted-foreground">
                           Brak zapisanych adresów
                         </p>
                       ) : (
@@ -250,15 +250,15 @@ export const EmployeeClientsPage: React.FC = () => {
                           {adresy.map((a) => (
                             <li
                               key={a.id_adresu}
-                              className="p-3 rounded-lg bg-slate-50/70 border border-slate-200 text-xs space-y-0.5"
+                              className="p-3 rounded-lg bg-muted/50 border border-border text-xs space-y-0.5"
                             >
-                              <p className="font-medium text-slate-900">
+                              <p className="font-medium text-card-foreground">
                                 ul. {a.ulica} {a.numer_domu}
                                 {a.numer_mieszkania
                                   ? `/${a.numer_mieszkania}`
                                   : ''}
                               </p>
-                              <p className="text-slate-500 tabular-nums">
+                              <p className="text-muted-foreground tabular-nums">
                                 {a.kod_pocztowy} {a.miasto}
                               </p>
                             </li>
@@ -268,31 +268,31 @@ export const EmployeeClientsPage: React.FC = () => {
                     </section>
 
                     {/* Sekcja: E-recepty */}
-                    <section className="space-y-2.5 pt-4 border-t border-slate-100">
-                      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                    <section className="space-y-2.5 pt-4 border-t border-border/60">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         E-recepty ({recepty.length})
                       </h3>
                       {prescriptionsError ? (
-                        <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
+                        <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/25 text-xs text-destructive">
                           {prescriptionsError}
                         </div>
                       ) : recepty.length === 0 ? (
-                        <p className="text-xs text-slate-400">Brak recept</p>
+                        <p className="text-xs text-muted-foreground">Brak recept</p>
                       ) : (
                         <ul className="space-y-2">
                           {recepty.map((r) => (
                             <li
                               key={r.id_recepty}
-                              className="p-3 rounded-lg bg-slate-50/70 border border-slate-200 text-xs flex items-center justify-between gap-3"
+                              className="p-3 rounded-lg bg-muted/50 border border-border text-xs flex items-center justify-between gap-3"
                             >
                               <div className="space-y-0.5">
-                                <p className="text-slate-600">
+                                <p className="text-muted-foreground">
                                   Kod:{' '}
-                                  <span className="font-mono font-semibold text-slate-900">
+                                  <span className="font-mono font-semibold text-card-foreground">
                                     {r.kod_recepty}
                                   </span>
                                 </p>
-                                <p className="text-slate-500 tabular-nums">
+                                <p className="text-muted-foreground tabular-nums">
                                   PESEL: {r.pesel_pacjenta}
                                 </p>
                               </div>
@@ -310,26 +310,26 @@ export const EmployeeClientsPage: React.FC = () => {
         </SheetContent>
       </Sheet>
 
-      {/* Nagłówek na szarym tle */}
+      {/* Nagłówek */}
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-slate-900">Klienci</h1>
+        <h1 className="text-2xl font-bold text-foreground">Klienci</h1>
       </div>
 
       {/* Wyszukiwarka */}
-      <div className="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+      <div className="bg-card rounded-2xl p-4 shadow-sm border border-border/80">
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Szukaj po imieniu, nazwisku, e-mailu lub ID..."
-            className="flex-1 min-w-[240px] px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+            className="flex-1 min-w-[240px] px-3.5 py-2 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
-              className="px-3 py-2 text-xs font-semibold text-slate-600 hover:text-rose-600 rounded-xl border border-slate-200 hover:bg-slate-50"
+              className="px-3 py-2 text-xs font-semibold text-muted-foreground hover:text-destructive rounded-xl border border-border hover:bg-muted/50"
             >
               Wyczyść
             </button>
@@ -338,31 +338,31 @@ export const EmployeeClientsPage: React.FC = () => {
       </div>
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-sm text-rose-800">
+        <div className="bg-destructive/10 border border-destructive/25 rounded-2xl p-4 text-sm text-destructive">
           {error}
         </div>
       )}
 
       {/* Tabela klientów */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
         <div className="overflow-x-auto relative min-h-[220px]">
           {loading && (
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
-              <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-medium text-slate-600">
+            <div className="absolute inset-0 bg-card/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
+              <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+              <p className="text-sm font-medium text-muted-foreground">
                 Ładowanie klientów...
               </p>
             </div>
           )}
 
           {!loading && filtered.length === 0 ? (
-            <div className="py-16 text-center text-sm text-slate-500">
+            <div className="py-16 text-center text-sm text-muted-foreground">
               Brak klientów spełniających kryteria wyszukiwania.
             </div>
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <th className="py-3.5 px-4 whitespace-nowrap">ID</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">
                     Imię i nazwisko
@@ -377,38 +377,38 @@ export const EmployeeClientsPage: React.FC = () => {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-border/60 text-sm">
                 {filtered.map((klient) => {
                   const ordersCount = ordersCountMap[klient.id_klienta] ?? 0;
                   return (
                     <tr
                       key={klient.id_klienta}
                       onClick={() => openClientSheet(klient)}
-                      className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                      className="hover:bg-muted/50 transition-colors cursor-pointer"
                     >
-                      <td className="py-3.5 px-4 font-mono text-xs text-slate-500 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground whitespace-nowrap">
                         #{klient.id_klienta}
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-900 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-semibold text-card-foreground whitespace-nowrap">
                         {klient.imie} {klient.nazwisko}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600 whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
                         {klient.email}
                       </td>
-                      <td className="py-3.5 px-4 text-slate-600 tabular-nums whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-muted-foreground tabular-nums whitespace-nowrap">
                         {klient.telefon ? (
                           formatPhonePl(klient.telefon)
                         ) : (
-                          <span className="text-slate-400">—</span>
+                          <span className="text-muted-foreground/70">—</span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {ordersCount > 0 ? (
-                          <span className="font-medium text-slate-800">
+                          <span className="font-medium text-foreground">
                             {formatOrderCount(ordersCount)}
                           </span>
                         ) : (
-                          <span className="text-slate-400">Brak</span>
+                          <span className="text-muted-foreground">Brak</span>
                         )}
                       </td>
                       <td
@@ -418,7 +418,7 @@ export const EmployeeClientsPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openClientSheet(klient)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-teal-700 hover:bg-teal-50 hover:border-teal-200 transition-all"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border text-xs font-semibold text-primary hover:bg-accent hover:border-primary/30 transition-all"
                         >
                           Szczegóły →
                         </button>
@@ -431,7 +431,7 @@ export const EmployeeClientsPage: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-slate-50/50 px-4 py-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-muted/50 px-4 py-3 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
           <span>
             Wyświetlono {filtered.length} z {klienci.length} klientów
           </span>
