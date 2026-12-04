@@ -10,7 +10,12 @@ import { platnosciService } from '../services/platnosciService';
 import type { AdresKlienta } from '../types/adres_klienta';
 import type { Zamowienie } from '../types/zamowienie';
 import type { Platnosc, StatusPlatnosci } from '../types/platnosc';
-import { OrderStatusBadge, PlatnoscStatusBadge, RxBadge } from './Badges';
+import {
+  OrderStatusBadge,
+  PlatnoscStatusBadge,
+  RxBadge,
+  STATUS_VARIANT_STYLES,
+} from './Badges';
 import { PaymentModal } from './PaymentModal';
 import { formatPaymentMethod, zl } from '../utils/format';
 
@@ -116,9 +121,9 @@ export const CheckoutPage: React.FC = () => {
 
   if (authLoading) {
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-20 flex flex-col items-center justify-center gap-3">
-        <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm font-medium text-slate-600">Sprawdzanie sesji...</p>
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 py-20 flex flex-col items-center justify-center gap-3">
+        <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+        <p className="text-sm font-medium text-muted-foreground">Sprawdzanie sesji...</p>
       </div>
     );
   }
@@ -129,11 +134,11 @@ export const CheckoutPage: React.FC = () => {
 
   if (!isKlient) {
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-16 text-center space-y-3">
-        <p className="text-slate-700 font-medium">
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 py-16 text-center space-y-3">
+        <p className="text-foreground font-medium">
           Składanie zamówień jest dostępne wyłącznie dla kont klientów.
         </p>
-        <Link to="/" className="inline-block text-sm font-medium text-teal-700 hover:underline">
+        <Link to="/" className="inline-block text-sm font-medium text-primary hover:underline">
           Wróć do sklepu
         </Link>
       </div>
@@ -200,19 +205,19 @@ export const CheckoutPage: React.FC = () => {
         />
 
         {/* Ekran potwierdzenia zamówienia */}
-        <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200/80 p-8 text-center space-y-6">
+        <div className="max-w-xl mx-auto bg-card rounded-2xl shadow-sm border border-border/80 p-8 text-center space-y-6">
           <div className="space-y-1.5">
-            <h2 className="text-2xl font-bold text-slate-900">
+            <h2 className="text-2xl font-bold text-card-foreground">
               Zamówienie zostało złożone
             </h2>
-            <p className="text-sm text-slate-500">
+            <p className="text-sm text-muted-foreground">
               {isSplit ? 'Nr zamówień:' : 'Nr zamówienia:'}{' '}
-              <span className="font-mono font-bold text-slate-900">
+              <span className="font-mono font-bold text-card-foreground">
                 {orderNumbersLabel}
               </span>
             </p>
             {isSplit && (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 Zamówienie {checkoutResult.orders[0].id_zamowienia} obejmuje leki na receptę (odbiór w aptece), a zamówienie {checkoutResult.orders[1].id_zamowienia} produkty bez recepty.
               </p>
             )}
@@ -220,8 +225,8 @@ export const CheckoutPage: React.FC = () => {
 
           {/* Oba statusy wyraźnie obok siebie */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="p-3.5 rounded-xl bg-muted/50 border border-border/80 space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Status płatności
               </p>
               <div>
@@ -231,14 +236,14 @@ export const CheckoutPage: React.FC = () => {
                 <button
                   type="button"
                   onClick={handleReopenPaymentModal}
-                  className="w-full mt-1 inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-all"
+                  className="w-full mt-1 inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-foreground hover:bg-foreground/90 text-background text-xs font-semibold transition-all"
                 >
                   Zapłać teraz
                 </button>
               )}
             </div>
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <div className="p-3.5 rounded-xl bg-muted/50 border border-border/80 space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
                 Status realizacji
               </p>
               <div>
@@ -247,22 +252,22 @@ export const CheckoutPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="bg-slate-50 rounded-xl p-4 border border-slate-200/80 text-sm space-y-2 text-left">
-            <div className="flex justify-between gap-4 text-slate-600">
+          <div className="bg-muted/50 rounded-xl p-4 border border-border/80 text-sm space-y-2 text-left">
+            <div className="flex justify-between gap-4 text-muted-foreground">
               <span>Sposób odbioru / dostawy:</span>
-              <span className="font-semibold text-slate-900 text-right">
+              <span className="font-semibold text-foreground text-right">
                 {checkoutResult.deliverySummary}
               </span>
             </div>
-            <div className="flex justify-between text-slate-600">
+            <div className="flex justify-between text-muted-foreground">
               <span>Metoda płatności:</span>
-              <span className="font-semibold text-slate-900">
+              <span className="font-semibold text-foreground">
                 {formatPaymentMethod(metodaPlatnosci)}
               </span>
             </div>
-            <div className="flex justify-between text-slate-600 pt-2 border-t border-slate-200">
+            <div className="flex justify-between text-muted-foreground pt-2 border-t border-border">
               <span>Suma całkowita:</span>
-              <span className="font-bold text-teal-700">{zl(totalOrderSum)}</span>
+              <span className="font-bold text-primary">{zl(totalOrderSum)}</span>
             </div>
           </div>
 
@@ -270,13 +275,13 @@ export const CheckoutPage: React.FC = () => {
           <div className="pt-1 flex flex-wrap items-center justify-center gap-3">
             <Link
               to={detailsPath}
-              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm rounded-xl transition-all shadow-sm shadow-teal-600/20"
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm rounded-xl transition-all shadow-sm shadow-primary/20"
             >
               Szczegóły zamówienia
             </Link>
             <Link
               to="/"
-              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 font-medium text-sm rounded-xl transition-all"
+              className="inline-flex items-center justify-center gap-2 px-6 py-2.5 border border-border hover:bg-muted/50 text-foreground/80 font-medium text-sm rounded-xl transition-all"
             >
               Wróć do sklepu
             </Link>
@@ -288,9 +293,9 @@ export const CheckoutPage: React.FC = () => {
 
   if (items.length === 0) {
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-16 text-center">
-        <p className="text-slate-700 font-medium">Twój koszyk jest pusty</p>
-        <Link to="/" className="inline-block mt-4 text-sm font-medium text-teal-700 hover:underline">
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 py-16 text-center">
+        <p className="text-foreground font-medium">Twój koszyk jest pusty</p>
+        <Link to="/" className="inline-block mt-4 text-sm font-medium text-primary hover:underline">
           Wróć do sklepu
         </Link>
       </div>
@@ -500,25 +505,25 @@ export const CheckoutPage: React.FC = () => {
       <div className="space-y-6">
         <div className="flex items-center justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-slate-900">Finalizacja zamówienia</h1>
-            <p className="text-xs text-slate-500 mt-0.5">
+            <h1 className="text-2xl font-bold text-foreground">Finalizacja zamówienia</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
               Klient: {user.imie} {user.nazwisko} ({user.identyfikator})
             </p>
           </div>
-          <Link to="/koszyk" className="text-xs font-medium text-teal-700 hover:underline">
+          <Link to="/koszyk" className="text-xs font-medium text-primary hover:underline">
             ← Wróć do koszyka
           </Link>
         </div>
 
         {error && (
-          <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 text-xs sm:text-sm text-rose-800">
+          <div className="bg-destructive/10 border border-destructive/25 rounded-2xl p-4 text-xs sm:text-sm text-destructive">
             {error}
           </div>
         )}
 
         {/* Sekcja sposobu dostawy / odbioru */}
-        <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-4">
-          <h3 className="text-base font-bold text-slate-900">
+        <section className="bg-card rounded-2xl shadow-sm border border-border/80 p-6 space-y-4">
+          <h3 className="text-base font-bold text-card-foreground">
             {deliveryStep}. Sposób dostawy
           </h3>
 
@@ -545,8 +550,8 @@ export const CheckoutPage: React.FC = () => {
                   key={opt.value}
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                     otcDeliveryMethod === opt.value
-                      ? 'border-teal-600 bg-teal-50/40'
-                      : 'border-slate-200 hover:bg-slate-50'
+                      ? 'border-primary bg-accent/60'
+                      : 'border-border hover:bg-muted/50'
                   }`}
                 >
                   <input
@@ -555,11 +560,11 @@ export const CheckoutPage: React.FC = () => {
                     value={opt.value}
                     checked={otcDeliveryMethod === opt.value}
                     onChange={() => setOtcDeliveryMethod(opt.value)}
-                    className="mt-1 accent-teal-600"
+                    className="mt-1 accent-primary"
                   />
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">{opt.label}</p>
-                    <p className="text-xs text-slate-500">{opt.desc}</p>
+                    <p className="text-sm font-semibold text-card-foreground">{opt.label}</p>
+                    <p className="text-xs text-muted-foreground">{opt.desc}</p>
                   </div>
                 </label>
               ))}
@@ -567,18 +572,18 @@ export const CheckoutPage: React.FC = () => {
           )}
 
           {hasRx && !hasOtc && (
-            <div className="flex items-start gap-3 p-4 rounded-xl border border-teal-600 bg-teal-50/40">
+            <div className="flex items-start gap-3 p-4 rounded-xl border border-primary bg-accent/60">
               <input
                 type="radio"
                 checked
                 readOnly
-                className="mt-1 accent-teal-600"
+                className="mt-1 accent-primary"
               />
               <div>
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold text-card-foreground">
                   Odbiór osobisty w aptece (0,00 zł)
                 </p>
-                <p className="text-xs text-slate-600 mt-0.5">
+                <p className="text-xs text-muted-foreground mt-0.5">
                   Leki na receptę mogą zostać odebrane wyłącznie osobiście w aptece.
                 </p>
               </div>
@@ -587,7 +592,9 @@ export const CheckoutPage: React.FC = () => {
 
           {hasRx && hasOtc && (
             <div className="space-y-4">
-              <p className="text-xs text-slate-600 bg-purple-50 border border-purple-200 rounded-xl p-3">
+              <p
+                className={`text-xs border rounded-xl p-3 ${STATUS_VARIANT_STYLES.purple.container}`}
+              >
                 Twój koszyk zawiera zarówno leki na receptę (Rx), jak i produkty bez recepty.
                 Leki na receptę mogą zostać odebrane wyłącznie osobiście w aptece.
               </p>
@@ -596,8 +603,8 @@ export const CheckoutPage: React.FC = () => {
                 <label
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                     mixedMode === 'pickup_all'
-                      ? 'border-teal-600 bg-teal-50/40'
-                      : 'border-slate-200 hover:bg-slate-50'
+                      ? 'border-primary bg-accent/60'
+                      : 'border-border hover:bg-muted/50'
                   }`}
                 >
                   <input
@@ -605,10 +612,10 @@ export const CheckoutPage: React.FC = () => {
                     name="mixed_mode"
                     checked={mixedMode === 'pickup_all'}
                     onChange={() => setMixedMode('pickup_all')}
-                    className="mt-1 accent-teal-600"
+                    className="mt-1 accent-primary"
                   />
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-semibold text-card-foreground">
                       Odbiorę całe zamówienie osobiście w aptece
                     </p>
                   </div>
@@ -617,8 +624,8 @@ export const CheckoutPage: React.FC = () => {
                 <label
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                     mixedMode === 'split'
-                      ? 'border-teal-600 bg-teal-50/40'
-                      : 'border-slate-200 hover:bg-slate-50'
+                      ? 'border-primary bg-accent/60'
+                      : 'border-border hover:bg-muted/50'
                   }`}
                 >
                   <input
@@ -626,10 +633,10 @@ export const CheckoutPage: React.FC = () => {
                     name="mixed_mode"
                     checked={mixedMode === 'split'}
                     onChange={() => setMixedMode('split')}
-                    className="mt-1 accent-teal-600"
+                    className="mt-1 accent-primary"
                   />
                   <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                    <p className="text-sm font-semibold text-card-foreground">
                       Leki na receptę odbiorę w aptece, a pozostałe produkty chcę z dostawą
                     </p>
                   </div>
@@ -637,8 +644,8 @@ export const CheckoutPage: React.FC = () => {
               </div>
 
               {mixedMode === 'split' && (
-                <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <div className="pt-3 border-t border-border/60 space-y-2.5">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Dostawa dla produktów bez recepty
                   </p>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -654,8 +661,8 @@ export const CheckoutPage: React.FC = () => {
                         key={opt.value}
                         className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                           splitDeliveryMethod === opt.value
-                            ? 'border-teal-600 bg-teal-50/40'
-                            : 'border-slate-200 hover:bg-slate-50'
+                            ? 'border-primary bg-accent/60'
+                            : 'border-border hover:bg-muted/50'
                         }`}
                       >
                         <input
@@ -664,11 +671,11 @@ export const CheckoutPage: React.FC = () => {
                           value={opt.value}
                           checked={splitDeliveryMethod === opt.value}
                           onChange={() => setSplitDeliveryMethod(opt.value)}
-                          className="mt-1 accent-teal-600"
+                          className="mt-1 accent-primary"
                         />
                         <div>
-                          <p className="text-sm font-semibold text-slate-900">{opt.label}</p>
-                          <p className="text-xs text-slate-500">{opt.desc}</p>
+                          <p className="text-sm font-semibold text-card-foreground">{opt.label}</p>
+                          <p className="text-xs text-muted-foreground">{opt.desc}</p>
                         </div>
                       </label>
                     ))}
@@ -682,7 +689,7 @@ export const CheckoutPage: React.FC = () => {
             <div className="pt-2">
               <label
                 htmlFor="paczkomat_kod"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+                className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
               >
                 Kod paczkomatu / punktu odbioru
               </label>
@@ -693,7 +700,7 @@ export const CheckoutPage: React.FC = () => {
                 value={paczkomatKod}
                 onChange={(e) => setPaczkomatKod(e.target.value)}
                 placeholder="np. KRA01M"
-                className="w-full sm:max-w-xs px-3.5 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                className="w-full sm:max-w-xs px-3.5 py-2 bg-background border border-input rounded-xl text-sm font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
               />
             </div>
           )}
@@ -701,16 +708,16 @@ export const CheckoutPage: React.FC = () => {
 
         {/* Adres dostawy */}
         {needsAddressSection && addressStep !== null && (
-          <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-4">
+          <section className="bg-card rounded-2xl shadow-sm border border-border/80 p-6 space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-base font-bold text-card-foreground">
                 {addressStep}. Adres dostawy
               </h3>
               {adresy.length > 0 && selectedAdresId !== 'new' && (
                 <button
                   type="button"
                   onClick={() => setSelectedAdresId('new')}
-                  className="text-xs font-semibold text-teal-700 hover:underline"
+                  className="text-xs font-semibold text-primary hover:underline"
                 >
                   + Dodaj nowy adres
                 </button>
@@ -718,7 +725,7 @@ export const CheckoutPage: React.FC = () => {
             </div>
 
             {loadingAdresy ? (
-              <p className="text-xs text-slate-500">Pobieranie zapisanych adresów...</p>
+              <p className="text-xs text-muted-foreground">Pobieranie zapisanych adresów...</p>
             ) : (
               <div className="space-y-3">
                 {adresy.map((adres) => (
@@ -726,8 +733,8 @@ export const CheckoutPage: React.FC = () => {
                     key={adres.id_adresu}
                     className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                       selectedAdresId === adres.id_adresu
-                        ? 'border-teal-600 bg-teal-50/40'
-                        : 'border-slate-200 hover:bg-slate-50'
+                        ? 'border-primary bg-accent/60'
+                        : 'border-border hover:bg-muted/50'
                     }`}
                   >
                     <input
@@ -735,14 +742,14 @@ export const CheckoutPage: React.FC = () => {
                       name="adres"
                       checked={selectedAdresId === adres.id_adresu}
                       onChange={() => setSelectedAdresId(adres.id_adresu)}
-                      className="mt-1 accent-teal-600"
+                      className="mt-1 accent-primary"
                     />
                     <div className="text-sm">
-                      <p className="font-semibold text-slate-900">
+                      <p className="font-semibold text-card-foreground">
                         ul. {adres.ulica} {adres.numer_domu}
                         {adres.numer_mieszkania ? `/${adres.numer_mieszkania}` : ''}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted-foreground">
                         {adres.kod_pocztowy} {adres.miasto}
                       </p>
                     </div>
@@ -750,16 +757,16 @@ export const CheckoutPage: React.FC = () => {
                 ))}
 
                 {selectedAdresId === 'new' && (
-                  <div className="p-4 rounded-xl bg-slate-50 border border-slate-200/80 space-y-4">
+                  <div className="p-4 rounded-xl bg-muted/50 border border-border/80 space-y-4">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                      <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Nowy adres dostawy
                       </span>
                       {adresy.length > 0 && (
                         <button
                           type="button"
                           onClick={() => setSelectedAdresId(adresy[0].id_adresu)}
-                          className="text-xs text-slate-500 hover:text-slate-800"
+                          className="text-xs text-muted-foreground hover:text-foreground"
                         >
                           Wybierz zapisany adres
                         </button>
@@ -768,7 +775,7 @@ export const CheckoutPage: React.FC = () => {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="sm:col-span-2">
-                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                        <label className="block text-xs font-medium text-muted-foreground mb-1">
                           Ulica *
                         </label>
                         <input
@@ -778,11 +785,11 @@ export const CheckoutPage: React.FC = () => {
                           value={ulica}
                           onChange={(e) => setUlica(e.target.value)}
                           placeholder="np. Floriańska"
-                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                          className="w-full px-3 py-2 bg-card border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                        <label className="block text-xs font-medium text-muted-foreground mb-1">
                           Nr domu *
                         </label>
                         <input
@@ -792,14 +799,14 @@ export const CheckoutPage: React.FC = () => {
                           value={numerDomu}
                           onChange={(e) => setNumerDomu(e.target.value)}
                           placeholder="np. 12A"
-                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                          className="w-full px-3 py-2 bg-card border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                         />
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                        <label className="block text-xs font-medium text-muted-foreground mb-1">
                           Nr mieszkania
                         </label>
                         <input
@@ -808,11 +815,11 @@ export const CheckoutPage: React.FC = () => {
                           value={numerMieszkania}
                           onChange={(e) => setNumerMieszkania(e.target.value)}
                           placeholder="opcjonalnie"
-                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                          className="w-full px-3 py-2 bg-card border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                        <label className="block text-xs font-medium text-muted-foreground mb-1">
                           Kod pocztowy *
                         </label>
                         <input
@@ -822,11 +829,11 @@ export const CheckoutPage: React.FC = () => {
                           value={kodPocztowy}
                           onChange={(e) => setKodPocztowy(e.target.value)}
                           placeholder="31-155"
-                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                          className="w-full px-3 py-2 bg-card border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs font-medium text-slate-600 mb-1">
+                        <label className="block text-xs font-medium text-muted-foreground mb-1">
                           Miasto *
                         </label>
                         <input
@@ -836,17 +843,17 @@ export const CheckoutPage: React.FC = () => {
                           value={miasto}
                           onChange={(e) => setMiasto(e.target.value)}
                           placeholder="Kraków"
-                          className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                          className="w-full px-3 py-2 bg-card border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                         />
                       </div>
                     </div>
 
-                    <label className="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none pt-1">
+                    <label className="inline-flex items-center gap-2 text-xs text-foreground/80 cursor-pointer select-none pt-1">
                       <input
                         type="checkbox"
                         checked={saveAddressToAccount}
                         onChange={(e) => setSaveAddressToAccount(e.target.checked)}
-                        className="accent-teal-600 rounded"
+                        className="accent-primary rounded"
                       />
                       <span>Zapisz ten adres na moim koncie</span>
                     </label>
@@ -859,13 +866,13 @@ export const CheckoutPage: React.FC = () => {
 
         {/* Dane e-Recepty (Rx) */}
         {hasRx && rxStep !== null && (
-          <section className="bg-white rounded-2xl shadow-sm border border-amber-200 p-6 space-y-4">
+          <section className="bg-card rounded-2xl shadow-sm border border-border/80 p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h3 className="text-base font-bold text-slate-900">
+                <h3 className="text-base font-bold text-card-foreground">
                   {rxStep}. Dane e-Recepty (wymagane dla leków Rx)
                 </h3>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-muted-foreground">
                   Podaj 4-cyfrowy kod e-recepty oraz PESEL pacjenta.
                 </p>
               </div>
@@ -876,7 +883,7 @@ export const CheckoutPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="kod_recepty"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+                  className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                 >
                   Kod e-recepty (4 cyfry) *
                 </label>
@@ -894,14 +901,14 @@ export const CheckoutPage: React.FC = () => {
                   }
                   onBlur={() => setKodReceptyTouched(true)}
                   placeholder="1234"
-                  className={`w-full px-3.5 py-2.5 bg-slate-50 border rounded-xl text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-teal-500/20 ${
+                  className={`w-full px-3.5 py-2.5 bg-background border rounded-xl text-sm font-mono tracking-widest text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 ${
                     showRxCodeError
-                      ? 'border-rose-400 focus:border-rose-500'
-                      : 'border-slate-200 focus:border-teal-500'
+                      ? 'border-destructive focus:border-destructive'
+                      : 'border-input focus:border-primary'
                   }`}
                 />
                 {showRxCodeError && (
-                  <p className="text-xs text-rose-600 mt-1">
+                  <p className="text-xs text-destructive mt-1">
                     Kod e-recepty musi składać się dokładnie z 4 cyfr.
                   </p>
                 )}
@@ -910,7 +917,7 @@ export const CheckoutPage: React.FC = () => {
               <div>
                 <label
                   htmlFor="pesel_pacjenta"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+                  className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                 >
                   PESEL pacjenta (11 cyfr) *
                 </label>
@@ -926,7 +933,7 @@ export const CheckoutPage: React.FC = () => {
                     setPeselPacjenta(e.target.value.replace(/\D/g, '').slice(0, 11))
                   }
                   placeholder="90010112345"
-                  className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-mono focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500"
+                  className="w-full px-3.5 py-2.5 bg-background border border-input rounded-xl text-sm font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary"
                 />
               </div>
             </div>
@@ -934,8 +941,8 @@ export const CheckoutPage: React.FC = () => {
         )}
 
         {/* Metoda płatności */}
-        <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-4">
-          <h3 className="text-base font-bold text-slate-900">
+        <section className="bg-card rounded-2xl shadow-sm border border-border/80 p-6 space-y-4">
+          <h3 className="text-base font-bold text-card-foreground">
             {paymentStep}. Metoda płatności
           </h3>
 
@@ -945,8 +952,8 @@ export const CheckoutPage: React.FC = () => {
                 key={m.value}
                 className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                   metodaPlatnosci === m.value
-                    ? 'border-teal-600 bg-teal-50/40'
-                    : 'border-slate-200 hover:bg-slate-50'
+                    ? 'border-primary bg-accent/60'
+                    : 'border-border hover:bg-muted/50'
                 }`}
               >
                 <input
@@ -955,11 +962,11 @@ export const CheckoutPage: React.FC = () => {
                   value={m.value}
                   checked={metodaPlatnosci === m.value}
                   onChange={() => setMetodaPlatnosci(m.value)}
-                  className="mt-1 accent-teal-600"
+                  className="mt-1 accent-primary"
                 />
                 <div>
-                  <p className="text-sm font-semibold text-slate-900">{m.label}</p>
-                  <p className="text-xs text-slate-500">{m.desc}</p>
+                  <p className="text-sm font-semibold text-card-foreground">{m.label}</p>
+                  <p className="text-xs text-muted-foreground">{m.desc}</p>
                 </div>
               </label>
             ))}
@@ -968,36 +975,36 @@ export const CheckoutPage: React.FC = () => {
       </div>
 
       {/* Podsumowanie zamówienia */}
-      <aside className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-4 lg:sticky lg:top-24">
-        <h3 className="text-lg font-bold text-slate-900">Podsumowanie zamówienia</h3>
+      <aside className="bg-card rounded-2xl shadow-sm border border-border/80 p-6 space-y-4 lg:sticky lg:top-24">
+        <h3 className="text-lg font-bold text-card-foreground">Podsumowanie zamówienia</h3>
 
-        <div className="divide-y divide-slate-100 max-h-72 overflow-y-auto pr-1">
+        <div className="divide-y divide-border/60 max-h-72 overflow-y-auto pr-1">
           {items.map(({ produkt, ilosc }) => (
             <div key={produkt.id_produktu} className="py-3 flex justify-between items-start gap-3 text-sm">
               <div className="space-y-1">
-                <p className="font-medium text-slate-900 leading-snug">{produkt.nazwa_produktu}</p>
+                <p className="font-medium text-card-foreground leading-snug">{produkt.nazwa_produktu}</p>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-muted-foreground">
                     {ilosc} × {zl(produkt.cena)}
                   </span>
                   {produkt.wymaga_recepty && <RxBadge required={true} />}
                 </div>
               </div>
-              <span className="font-semibold text-slate-900 whitespace-nowrap">
+              <span className="font-semibold text-card-foreground whitespace-nowrap">
                 {zl(ilosc * produkt.cena)}
               </span>
             </div>
           ))}
         </div>
 
-        <div className="space-y-2 pt-3 border-t border-slate-100 text-sm">
-          <div className="flex justify-between text-slate-600">
+        <div className="space-y-2 pt-3 border-t border-border/60 text-sm">
+          <div className="flex justify-between text-muted-foreground">
             <span>Liczba sztuk</span>
             <span>{count}</span>
           </div>
-          <div className="flex justify-between text-slate-600">
+          <div className="flex justify-between text-muted-foreground">
             <span>Odbiór / dostawa</span>
-            <span className="font-medium text-slate-800">
+            <span className="font-medium text-foreground">
               {hasRx && hasOtc && mixedMode === 'split'
                 ? 'Apteka (Rx) + Dostawa'
                 : activeDeliveryMethod === 'ODBIOR_OSOBISTY'
@@ -1007,14 +1014,16 @@ export const CheckoutPage: React.FC = () => {
                     : 'Kurier'}
             </span>
           </div>
-          <div className="flex justify-between items-baseline pt-2 border-t border-slate-100">
-            <span className="font-medium text-slate-700">Do zapłaty</span>
-            <span className="text-xl font-bold text-slate-900">{zl(total)}</span>
+          <div className="flex justify-between items-baseline pt-2 border-t border-border/60">
+            <span className="font-medium text-foreground/80">Do zapłaty</span>
+            <span className="text-xl font-bold text-card-foreground">{zl(total)}</span>
           </div>
         </div>
 
         {isRxIncomplete && (
-          <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-xl p-3">
+          <p
+            className={`text-xs border rounded-xl p-3 ${STATUS_VARIANT_STYLES.warning.container}`}
+          >
             Uzupełnij 4-cyfrowy kod e-recepty oraz 11-cyfrowy PESEL pacjenta, aby złożyć zamówienie.
           </p>
         )}
@@ -1022,10 +1031,10 @@ export const CheckoutPage: React.FC = () => {
         <button
           type="submit"
           disabled={submitting || isRxIncomplete}
-          className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 disabled:opacity-50 text-white font-semibold text-sm rounded-xl transition-all shadow-sm hover:shadow-md shadow-teal-600/20"
+          className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-primary hover:bg-primary/90 active:bg-primary/80 disabled:opacity-50 text-primary-foreground font-semibold text-sm rounded-xl transition-all shadow-sm hover:shadow-md shadow-primary/20"
         >
           {submitting && (
-            <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            <span className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
           )}
           <span>
             {submitting ? 'Składanie zamówienia...' : 'Potwierdź i złóż zamówienie'}

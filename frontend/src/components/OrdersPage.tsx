@@ -5,7 +5,7 @@ import { zamowieniaService } from '../services/zamowieniaService';
 import { platnosciService } from '../services/platnosciService';
 import type { Zamowienie } from '../types/zamowienie';
 import type { Platnosc } from '../types/platnosc';
-import { OrderStatusBadge } from './Badges';
+import { OrderStatusBadge, STATUS_VARIANT_STYLES } from './Badges';
 import { formatDatePl, zl } from '../utils/format';
 
 export const OrdersPage: React.FC = () => {
@@ -79,9 +79,9 @@ export const OrdersPage: React.FC = () => {
 
   if (authLoading) {
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-20 flex flex-col items-center justify-center gap-3">
-        <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm font-medium text-slate-600">Sprawdzanie sesji...</p>
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 py-20 flex flex-col items-center justify-center gap-3">
+        <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+        <p className="text-sm font-medium text-muted-foreground">Sprawdzanie sesji...</p>
       </div>
     );
   }
@@ -92,11 +92,11 @@ export const OrdersPage: React.FC = () => {
 
   if (!isKlient) {
     return (
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-16 text-center space-y-3">
-        <p className="text-slate-700 font-medium">
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 py-16 text-center space-y-3">
+        <p className="text-foreground font-medium">
           Historia zamówień klienta jest dostępna wyłącznie dla kont klientów.
         </p>
-        <Link to="/" className="inline-block text-sm font-medium text-teal-700 hover:underline">
+        <Link to="/" className="inline-block text-sm font-medium text-primary hover:underline">
           Wróć do listy produktów
         </Link>
       </div>
@@ -106,16 +106,18 @@ export const OrdersPage: React.FC = () => {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-slate-900">Moje zamówienia</h1>
+        <h1 className="text-2xl font-bold text-foreground">Moje zamówienia</h1>
       </div>
 
       {confirmationMessage && !bannerDismissed && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 text-sm text-emerald-900 flex items-center justify-between gap-4">
+        <div
+          className={`border rounded-2xl p-4 text-sm flex items-center justify-between gap-4 ${STATUS_VARIANT_STYLES.success.container}`}
+        >
           <span>{confirmationMessage}</span>
           <button
             type="button"
             onClick={() => setBannerDismissed(true)}
-            className="text-xs font-semibold text-emerald-700 hover:underline whitespace-nowrap"
+            className="text-xs font-semibold hover:underline whitespace-nowrap"
           >
             Zamknij
           </button>
@@ -123,29 +125,29 @@ export const OrdersPage: React.FC = () => {
       )}
 
       {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-5 text-rose-900 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="bg-destructive/10 border border-destructive/25 rounded-2xl p-5 text-destructive flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div>
-            <h3 className="font-semibold text-rose-950">
+            <h3 className="font-semibold">
               Nie udało się pobrać zamówień
             </h3>
-            <p className="text-xs sm:text-sm text-rose-800 mt-1">{error}</p>
+            <p className="text-xs sm:text-sm opacity-90 mt-1">{error}</p>
           </div>
           <button
             type="button"
             onClick={load}
-            className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold transition-all whitespace-nowrap"
+            className="px-4 py-2 rounded-xl bg-destructive hover:bg-destructive/90 text-destructive-foreground text-xs font-semibold transition-all whitespace-nowrap"
           >
             Spróbuj ponownie
           </button>
         </div>
       )}
 
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
         <div className="overflow-x-auto relative min-h-[260px]">
           {loading && (
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
-              <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-              <p className="text-sm font-medium text-slate-600">
+            <div className="absolute inset-0 bg-card/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center gap-3">
+              <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+              <p className="text-sm font-medium text-muted-foreground">
                 Pobieranie Twoich zamówień...
               </p>
             </div>
@@ -153,16 +155,16 @@ export const OrdersPage: React.FC = () => {
 
           {!loading && !error && sorted.length === 0 ? (
             <div className="py-16 text-center space-y-3">
-              <p className="text-slate-700 font-medium">
+              <p className="text-foreground font-medium">
                 Nie masz jeszcze żadnych zamówień
               </p>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-muted-foreground">
                 Dodaj wybrane produkty do koszyka i złóż swoje pierwsze zamówienie.
               </p>
               <div className="pt-2">
                 <Link
                   to="/"
-                  className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-medium transition-all shadow-sm shadow-teal-600/20"
+                  className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-medium transition-all shadow-sm shadow-primary/20"
                 >
                   Przejdź do katalogu produktów
                 </Link>
@@ -171,7 +173,7 @@ export const OrdersPage: React.FC = () => {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50/80 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                   <th className="py-3.5 px-4 sm:px-6">Zamówienie</th>
                   <th className="py-3.5 px-4 sm:px-6">Data złożenia</th>
                   <th className="py-3.5 px-4 sm:px-6">Status</th>
@@ -179,7 +181,7 @@ export const OrdersPage: React.FC = () => {
                   <th className="py-3.5 px-4 sm:px-6 text-right">Akcje</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-sm">
+              <tbody className="divide-y divide-border/60 text-sm">
                 {sorted.map((zamowienie) => {
                   const hasPaymentInfo = Object.prototype.hasOwnProperty.call(
                     platnosciMap,
@@ -197,12 +199,12 @@ export const OrdersPage: React.FC = () => {
                       onClick={() =>
                         navigate(`/zamowienia/${zamowienie.id_zamowienia}`)
                       }
-                      className="hover:bg-slate-50/80 transition-colors cursor-pointer"
+                      className="hover:bg-muted/50 transition-colors cursor-pointer"
                     >
-                      <td className="py-4 px-4 sm:px-6 font-sans font-semibold text-slate-900">
+                      <td className="py-4 px-4 sm:px-6 font-sans font-semibold text-card-foreground">
                         Zamówienie {zamowienie.id_zamowienia}
                       </td>
-                      <td className="py-4 px-4 sm:px-6 text-slate-600 whitespace-nowrap">
+                      <td className="py-4 px-4 sm:px-6 text-muted-foreground whitespace-nowrap">
                         {formatDatePl(zamowienie.data_zamowienia)}
                       </td>
                       <td className="py-4 px-4 sm:px-6 whitespace-nowrap">
@@ -211,7 +213,7 @@ export const OrdersPage: React.FC = () => {
                           isPaid={isPaid}
                         />
                       </td>
-                      <td className="py-4 px-4 sm:px-6 font-semibold text-slate-900 whitespace-nowrap">
+                      <td className="py-4 px-4 sm:px-6 font-semibold text-card-foreground whitespace-nowrap">
                         {zl(zamowienie.suma_calkowita)}
                       </td>
                       <td
@@ -220,7 +222,7 @@ export const OrdersPage: React.FC = () => {
                       >
                         <Link
                           to={`/zamowienia/${zamowienie.id_zamowienia}`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-teal-700 hover:bg-teal-50 hover:border-teal-200 transition-all"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-border text-xs font-semibold text-primary hover:bg-accent hover:border-primary/30 transition-all"
                         >
                           Szczegóły →
                         </Link>
@@ -233,7 +235,7 @@ export const OrdersPage: React.FC = () => {
           )}
         </div>
 
-        <div className="bg-slate-50/50 px-4 sm:px-6 py-3 border-t border-slate-200/80 flex items-center justify-between text-xs text-slate-500">
+        <div className="bg-muted/50 px-4 sm:px-6 py-3 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
           <span>Łącznie zamówień: {sorted.length}</span>
         </div>
       </div>

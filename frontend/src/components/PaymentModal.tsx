@@ -123,26 +123,26 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-foreground/75 backdrop-blur-sm flex items-center justify-center p-4">
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md bg-slate-900 text-white rounded-2xl border border-slate-700/80 shadow-2xl overflow-hidden"
+        className="dark w-full max-w-md bg-card text-card-foreground rounded-2xl border border-border shadow-2xl overflow-hidden"
       >
-        <div className="px-6 py-4 border-b border-slate-800 space-y-3">
+        <div className="px-6 py-4 border-b border-border space-y-3">
           <button
             type="button"
             disabled={isProcessing}
             onClick={handleClose}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-300 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-card-foreground disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
           >
             <span aria-hidden="true">←</span>
             <span>Powrót</span>
           </button>
           <div className="flex items-baseline justify-between gap-3">
-            <h3 className="text-lg font-bold text-white leading-tight">
+            <h3 className="text-lg font-bold text-card-foreground leading-tight">
               {title}
             </h3>
-            <span className="text-lg font-bold text-teal-400 whitespace-nowrap">
+            <span className="text-lg font-bold text-primary whitespace-nowrap">
               {zl(amount)}
             </span>
           </div>
@@ -150,7 +150,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
 
         <div className="p-6 space-y-5">
           {error && (
-            <div className="bg-rose-500/15 border border-rose-500/40 rounded-xl p-3 text-xs text-rose-200">
+            <div className="bg-destructive/15 border border-destructive/40 rounded-xl p-3 text-xs text-destructive">
               {error}
             </div>
           )}
@@ -159,7 +159,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <div className="space-y-2">
               <label
                 htmlFor="blik_code"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground"
               >
                 Kod BLIK (6 cyfr)
               </label>
@@ -174,7 +174,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   setBlikCode(e.target.value.replace(/\D/g, '').slice(0, 6))
                 }
                 placeholder="000 000"
-                className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-xl text-center text-xl font-mono tracking-[0.35em] text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/25"
+                className="w-full px-4 py-3 bg-muted border border-input rounded-xl text-center text-xl font-mono tracking-[0.35em] text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary focus:ring-2 focus:ring-ring/25"
               />
             </div>
           )}
@@ -184,7 +184,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
               <div>
                 <label
                   htmlFor="card_number"
-                  className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5"
+                  className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                 >
                   Numer karty
                 </label>
@@ -197,14 +197,14 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                   value={cardNumber}
                   onChange={(e) => setCardNumber(formatCardNumber(e.target.value))}
                   placeholder="4000 1234 5678 9010"
-                  className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-500"
+                  className="w-full px-3.5 py-2.5 bg-muted border border-input rounded-xl text-sm font-mono text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
                 />
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label
                     htmlFor="card_expiry"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5"
+                    className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                   >
                     Data ważności
                   </label>
@@ -217,13 +217,13 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                     value={cardExpiry}
                     onChange={(e) => setCardExpiry(formatExpiry(e.target.value))}
                     placeholder="12/29"
-                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-500"
+                    className="w-full px-3.5 py-2.5 bg-muted border border-input rounded-xl text-sm font-mono text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
                 <div>
                   <label
                     htmlFor="card_cvv"
-                    className="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5"
+                    className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
                   >
                     CVV
                   </label>
@@ -238,7 +238,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                       setCardCvv(e.target.value.replace(/\D/g, '').slice(0, 3))
                     }
                     placeholder="123"
-                    className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-500"
+                    className="w-full px-3.5 py-2.5 bg-muted border border-input rounded-xl text-sm font-mono text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary"
                   />
                 </div>
               </div>
@@ -249,7 +249,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <div className="space-y-2.5">
               <label
                 htmlFor="mock_bank"
-                className="block text-xs font-semibold uppercase tracking-wider text-slate-300"
+                className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground"
               >
                 Wybierz bank
               </label>
@@ -258,7 +258,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 disabled={isProcessing}
                 value={selectedBank}
                 onChange={(e) => setSelectedBank(e.target.value)}
-                className="w-full px-3.5 py-2.5 bg-slate-800 border border-slate-700 rounded-xl text-sm text-white focus:outline-none focus:border-teal-500"
+                className="w-full px-3.5 py-2.5 bg-muted border border-input rounded-xl text-sm text-foreground focus:outline-none focus:border-primary"
               >
                 {MOCK_BANKS.map((bank) => (
                   <option key={bank} value={bank}>
@@ -273,10 +273,10 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
             <button
               type="submit"
               disabled={isProcessing}
-              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-teal-500 hover:bg-teal-400 active:bg-teal-600 disabled:opacity-60 text-slate-950 font-bold text-sm rounded-xl transition-all"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-primary hover:bg-primary/90 active:bg-primary/80 disabled:opacity-60 text-primary-foreground font-bold text-sm rounded-xl transition-all"
             >
               {isProcessing && (
-                <span className="w-4 h-4 border-2 border-slate-950 border-t-transparent rounded-full animate-spin" />
+                <span className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
               )}
               <span>
                 {isProcessing ? 'Autoryzacja płatności...' : 'Zapłać teraz'}
@@ -288,7 +288,7 @@ export const PaymentModal: React.FC<PaymentModalProps> = ({
                 type="button"
                 disabled={isProcessing}
                 onClick={handleClose}
-                className="w-full py-2 text-xs font-medium text-slate-400 hover:text-slate-200 disabled:opacity-40 transition-colors"
+                className="w-full py-2 text-xs font-medium text-muted-foreground hover:text-card-foreground disabled:opacity-40 transition-colors"
               >
                 Zapłać później
               </button>
