@@ -68,12 +68,12 @@ export const Breadcrumbs: React.FC = () => {
   }
 
   return (
-    <div className="bg-white/70 border-b border-slate-200/70">
+    <div className="bg-card/70 border-b border-border/70">
       <nav
         aria-label="Ścieżka nawigacji"
         className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5"
       >
-        <ol className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+        <ol className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           {crumbs.map((crumb, idx) => {
             const isLast = idx === crumbs.length - 1;
             return (
@@ -82,19 +82,19 @@ export const Breadcrumbs: React.FC = () => {
                 className="inline-flex items-center gap-1.5"
               >
                 {idx > 0 && (
-                  <span className="text-slate-300 select-none">/</span>
+                  <span className="text-muted-foreground/50 select-none">/</span>
                 )}
                 {crumb.to && !isLast ? (
                   <Link
                     to={crumb.to}
-                    className="hover:text-teal-700 transition-colors font-medium"
+                    className="hover:text-primary transition-colors font-medium"
                   >
                     {crumb.label}
                   </Link>
                 ) : (
                   <span
                     className={
-                      isLast ? 'font-semibold text-slate-800' : 'text-slate-500'
+                      isLast ? 'font-semibold text-foreground' : 'text-muted-foreground'
                     }
                   >
                     {crumb.label}

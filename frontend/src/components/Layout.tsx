@@ -7,15 +7,15 @@ import { Breadcrumbs } from './Breadcrumbs';
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
     isActive
-      ? 'bg-teal-50 text-teal-700 font-semibold'
-      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+      ? 'bg-accent text-accent-foreground font-semibold'
+      : 'text-foreground/80 hover:bg-muted hover:text-foreground'
   }`;
 
 const employeeNavLinkClass = (isActive: boolean) =>
   `flex items-center px-3.5 py-2.5 rounded-xl text-sm transition-colors ${
     isActive
-      ? 'bg-teal-50 text-teal-700 font-semibold'
-      : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+      ? 'bg-sidebar-accent text-sidebar-accent-foreground font-semibold'
+      : 'font-medium text-sidebar-foreground/80 hover:bg-muted/50 hover:text-sidebar-foreground'
   }`;
 
 const EMPLOYEE_NAV_ITEMS = [
@@ -58,12 +58,12 @@ export const Layout = () => {
 
   if (isEmployee && user) {
     return (
-      <div className="bg-slate-50 min-h-screen text-slate-800 antialiased flex">
+      <div className="bg-background min-h-screen text-foreground antialiased flex">
         {/* Mobilny backdrop dla sidebara pracownika */}
         <div
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
-          className={`fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] transition-opacity duration-200 lg:hidden ${
+          className={`fixed inset-0 z-40 bg-foreground/40 backdrop-blur-[1px] transition-opacity duration-200 lg:hidden ${
             sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
           }`}
         />
@@ -71,17 +71,17 @@ export const Layout = () => {
         {/* Stały lewy sidebar na desktopie + wysuwany drawer na mobile */}
         <aside
           aria-label="Menu panelu pracownika"
-          className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-white border-r border-slate-200 shadow-xl lg:shadow-none flex flex-col transform transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:bottom-auto lg:left-auto lg:z-30 lg:h-screen lg:translate-x-0 ${
+          className={`fixed inset-y-0 left-0 z-50 w-64 shrink-0 bg-sidebar text-sidebar-foreground border-r border-sidebar-border shadow-xl lg:shadow-none flex flex-col transform transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:bottom-auto lg:left-auto lg:z-30 lg:h-screen lg:translate-x-0 ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+          <div className="h-16 px-4 border-b border-sidebar-border flex items-center justify-between shrink-0">
             <Link
               to="/panel/zamowienia"
               onClick={() => setSidebarOpen(false)}
               className="flex items-center gap-2.5 min-w-0"
             >
-              <div className="w-9 h-9 rounded-xl bg-teal-600 flex items-center justify-center text-white shadow-sm shadow-teal-600/20 shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-sm shadow-primary/20 shrink-0">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     strokeLinecap="round"
@@ -91,7 +91,7 @@ export const Layout = () => {
                   />
                 </svg>
               </div>
-              <span className="text-base font-bold text-slate-900 truncate whitespace-nowrap">
+              <span className="text-base font-bold text-foreground truncate whitespace-nowrap">
                 System Apteczny
               </span>
             </Link>
@@ -100,7 +100,7 @@ export const Layout = () => {
               type="button"
               onClick={() => setSidebarOpen(false)}
               aria-label="Zamknij menu"
-              className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+              className="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -128,14 +128,14 @@ export const Layout = () => {
           </nav>
 
           {/* Sekcja konta przypięta na dole sidebara */}
-          <div className="mt-auto border-t border-slate-200 p-4 space-y-3 shrink-0">
-            <p className="px-1 text-sm font-semibold text-slate-900 truncate">
+          <div className="mt-auto border-t border-sidebar-border p-4 space-y-3 shrink-0">
+            <p className="px-1 text-sm font-semibold text-foreground truncate">
               {user.imie} {user.nazwisko}
             </p>
             <button
               type="button"
               onClick={handleLogout}
-              className="w-full inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 transition-colors"
+              className="w-full inline-flex items-center justify-center px-4 py-2 rounded-xl border border-border text-sm font-medium text-foreground/80 hover:bg-destructive/10 hover:border-destructive/30 hover:text-destructive transition-colors"
             >
               Wyloguj
             </button>
@@ -144,14 +144,14 @@ export const Layout = () => {
 
         {/* Prawa kolumna: mobilny pasek (tylko < lg) + breadcrumbs + treść główna */}
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="bg-white border-b border-slate-200 sticky top-0 z-30 lg:hidden">
+          <header className="bg-card border-b border-border sticky top-0 z-30 lg:hidden">
             <div className="h-16 px-4 sm:px-6 flex items-center gap-3">
               <button
                 type="button"
                 onClick={() => setSidebarOpen((open) => !open)}
                 aria-label={sidebarOpen ? 'Zamknij menu' : 'Otwórz menu'}
                 aria-expanded={sidebarOpen}
-                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+                className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-border text-foreground/80 hover:bg-muted transition-colors shrink-0"
               >
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
@@ -164,7 +164,7 @@ export const Layout = () => {
               </button>
               <Link
                 to="/panel/zamowienia"
-                className="text-base font-bold text-slate-900 truncate whitespace-nowrap"
+                className="text-base font-bold text-foreground truncate whitespace-nowrap"
               >
                 System Apteczny
               </Link>
@@ -182,9 +182,9 @@ export const Layout = () => {
   }
 
   return (
-    <div className="bg-slate-50 min-h-screen text-slate-800 antialiased">
+    <div className="bg-background min-h-screen text-foreground antialiased">
       {/* Górny pasek nawigacji */}
-      <header className="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+      <header className="bg-card border-b border-border sticky top-0 z-30 shadow-sm">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           {/* Lewa strona: hamburger + logo */}
           <div className="flex items-center gap-3 min-w-0">
@@ -193,7 +193,7 @@ export const Layout = () => {
               onClick={() => setSidebarOpen((open) => !open)}
               aria-label={sidebarOpen ? 'Zamknij menu' : 'Otwórz menu'}
               aria-expanded={sidebarOpen}
-              className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-100 transition-colors shrink-0"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-xl border border-border text-foreground/80 hover:bg-muted transition-colors shrink-0"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
@@ -206,7 +206,7 @@ export const Layout = () => {
             </button>
 
             <Link to="/" className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-teal-600 flex items-center justify-center text-white shadow-sm shadow-teal-600/20 shrink-0">
+              <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center text-primary-foreground shadow-sm shadow-primary/20 shrink-0">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
                     strokeLinecap="round"
@@ -216,7 +216,7 @@ export const Layout = () => {
                   />
                 </svg>
               </div>
-              <span className="text-base sm:text-lg font-bold text-slate-900 truncate whitespace-nowrap">
+              <span className="text-base sm:text-lg font-bold text-foreground truncate whitespace-nowrap">
                 System Apteczny
               </span>
             </Link>
@@ -225,13 +225,13 @@ export const Layout = () => {
           {/* Prawa strona: maksymalnie do prawej krawędzi, jedna linia */}
           <div className="flex items-center gap-3 ml-auto shrink-0 whitespace-nowrap">
             {loading ? (
-              <span className="text-xs text-slate-400">Ładowanie...</span>
+              <span className="text-xs text-muted-foreground">Ładowanie...</span>
             ) : isAuthenticated && user ? (
               <>
                 {isKlient && (
                   <Link
                     to="/koszyk"
-                    className="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                    className="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-border text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
                   >
                     <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
@@ -243,7 +243,7 @@ export const Layout = () => {
                     </svg>
                     <span className="hidden sm:inline">Koszyk</span>
                     {count > 0 && (
-                      <span className="absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full bg-teal-600 text-white text-[11px] font-semibold flex items-center justify-center">
+                      <span className="absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold flex items-center justify-center">
                         {count}
                       </span>
                     )}
@@ -253,12 +253,12 @@ export const Layout = () => {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex items-center px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-rose-600 transition-colors"
+                  className="inline-flex items-center px-3.5 py-2 rounded-xl border border-border text-sm font-medium text-foreground/80 hover:bg-muted/50 hover:text-destructive transition-colors"
                 >
                   Wyloguj
                 </button>
 
-                <span className="text-sm font-semibold text-slate-900 pl-1">
+                <span className="text-sm font-semibold text-foreground pl-1">
                   {user.imie} {user.nazwisko}
                 </span>
               </>
@@ -266,14 +266,14 @@ export const Layout = () => {
               <>
                 <Link
                   to="/login"
-                  className="inline-flex items-center px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-sm font-medium text-white transition-colors shadow-sm shadow-teal-600/20"
+                  className="inline-flex items-center px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-sm font-medium text-primary-foreground transition-colors shadow-sm shadow-primary/20"
                 >
                   Zaloguj się
                 </Link>
 
                 <Link
                   to="/koszyk"
-                  className="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="relative inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-border text-sm font-medium text-foreground/80 hover:bg-muted/50 transition-colors"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path
@@ -285,7 +285,7 @@ export const Layout = () => {
                   </svg>
                   <span className="hidden sm:inline">Koszyk</span>
                   {count > 0 && (
-                    <span className="absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full bg-teal-600 text-white text-[11px] font-semibold flex items-center justify-center">
+                    <span className="absolute -top-2 -right-2 min-w-5 h-5 px-1 rounded-full bg-primary text-primary-foreground text-[11px] font-semibold flex items-center justify-center">
                       {count}
                     </span>
                   )}
@@ -300,7 +300,7 @@ export const Layout = () => {
       <div
         onClick={() => setSidebarOpen(false)}
         aria-hidden="true"
-        className={`fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] transition-opacity duration-200 ${
+        className={`fixed inset-0 z-40 bg-foreground/40 backdrop-blur-[1px] transition-opacity duration-200 ${
           sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
       />
@@ -308,17 +308,17 @@ export const Layout = () => {
       {/* Wysuwany lewy pasek boczny (Drawer) */}
       <aside
         aria-label="Menu główne"
-        className={`fixed top-0 left-0 bottom-0 z-50 w-72 max-w-[85vw] bg-white border-r border-slate-200 shadow-xl flex flex-col transform transition-transform duration-200 ease-out ${
+        className={`fixed top-0 left-0 bottom-0 z-50 w-72 max-w-[85vw] bg-card text-card-foreground border-r border-border shadow-xl flex flex-col transform transition-transform duration-200 ease-out ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 px-4 border-b border-slate-200 flex items-center justify-between shrink-0">
+        <div className="h-16 px-4 border-b border-border flex items-center justify-between shrink-0">
           <Link
             to="/"
             onClick={() => setSidebarOpen(false)}
             className="flex items-center gap-2.5"
           >
-            <div className="w-8 h-8 rounded-lg bg-teal-600 flex items-center justify-center text-white">
+            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-primary-foreground">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
@@ -328,14 +328,14 @@ export const Layout = () => {
                 />
               </svg>
             </div>
-            <span className="font-bold text-slate-900">System Apteczny</span>
+            <span className="font-bold text-foreground">System Apteczny</span>
           </Link>
 
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
             aria-label="Zamknij menu"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
+            className="inline-flex items-center justify-center w-8 h-8 rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
           >
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
@@ -345,7 +345,7 @@ export const Layout = () => {
 
         <nav className="flex-1 overflow-y-auto p-4 space-y-6">
           <div className="space-y-1">
-            <p className="px-3.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <p className="px-3.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
               Nawigacja
             </p>
             <NavLink to="/" end className={navLinkClass} onClick={() => setSidebarOpen(false)}>
@@ -368,7 +368,7 @@ export const Layout = () => {
                 >
                   <span>Koszyk</span>
                   {count > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-700 text-xs font-semibold">
+                    <span className="px-2 py-0.5 rounded-full bg-accent text-accent-foreground text-xs font-semibold">
                       {count}
                     </span>
                   )}
@@ -385,7 +385,7 @@ export const Layout = () => {
                 >
                   <span>Koszyk</span>
                   {count > 0 && (
-                    <span className="px-2 py-0.5 rounded-full bg-teal-100 text-teal-700 text-xs font-semibold">
+                    <span className="px-2 py-0.5 rounded-full bg-accent text-accent-foreground text-xs font-semibold">
                       {count}
                     </span>
                   )}
@@ -403,14 +403,14 @@ export const Layout = () => {
         </nav>
 
         {isAuthenticated && user && (
-          <div className="p-4 border-t border-slate-200 space-y-3 shrink-0">
-            <p className="px-2 text-sm font-semibold text-slate-900 truncate">
+          <div className="p-4 border-t border-border space-y-3 shrink-0">
+            <p className="px-2 text-sm font-semibold text-foreground truncate">
               {user.imie} {user.nazwisko}
             </p>
             <button
               type="button"
               onClick={handleLogout}
-              className="w-full inline-flex items-center justify-center px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 transition-colors"
+              className="w-full inline-flex items-center justify-center px-4 py-2 rounded-xl border border-border text-sm font-medium text-foreground/80 hover:bg-destructive/10 hover:border-destructive/30 hover:text-destructive transition-colors"
             >
               Wyloguj
             </button>

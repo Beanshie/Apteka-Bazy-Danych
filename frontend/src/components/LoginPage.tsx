@@ -60,12 +60,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ mode = 'KLIENT' }) => {
 
   return (
     <div className="max-w-md mx-auto">
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8 space-y-6">
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-6 sm:p-8 space-y-6">
         <div className="space-y-1 text-center">
-          <h2 className="text-xl font-bold text-slate-900">
+          <h2 className="text-xl font-bold text-card-foreground">
             {isKlient ? 'Zaloguj się' : 'Panel personelu'}
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-muted-foreground">
             {isKlient
               ? 'Wprowadź dane swojego konta klienta'
               : 'Logowanie do konta pracownika apteki'}
@@ -73,7 +73,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ mode = 'KLIENT' }) => {
         </div>
 
         {error && (
-          <div className="bg-rose-50 border border-rose-200 rounded-xl p-4 text-xs sm:text-sm text-rose-800">
+          <div className="bg-destructive/10 border border-destructive/25 rounded-xl p-4 text-xs sm:text-sm text-destructive">
             {error}
           </div>
         )}
@@ -82,7 +82,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ mode = 'KLIENT' }) => {
           <div>
             <label
               htmlFor="identyfikator"
-              className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+              className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
             >
               {isKlient ? 'Adres e-mail' : 'Login pracownika'}
             </label>
@@ -94,14 +94,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ mode = 'KLIENT' }) => {
               value={identyfikator}
               onChange={(e) => setIdentyfikator(e.target.value)}
               placeholder={isKlient ? 'jan.kowalski@example.com' : 'jkowalski'}
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all placeholder:text-slate-400"
+              className="w-full px-3.5 py-2.5 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary transition-all placeholder:text-muted-foreground"
             />
           </div>
 
           <div>
             <label
               htmlFor="haslo"
-              className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+              className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1.5"
             >
               Hasło
             </label>
@@ -113,44 +113,44 @@ export const LoginPage: React.FC<LoginPageProps> = ({ mode = 'KLIENT' }) => {
               value={haslo}
               onChange={(e) => setHaslo(e.target.value)}
               placeholder="••••••••"
-              className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all placeholder:text-slate-400"
+              className="w-full px-3.5 py-2.5 bg-background border border-input rounded-xl text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary transition-all placeholder:text-muted-foreground"
             />
           </div>
 
           <button
             type="submit"
             disabled={loading}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 disabled:opacity-60 text-white font-medium text-sm rounded-xl transition-all shadow-sm hover:shadow-md shadow-teal-600/20"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 active:bg-primary/80 disabled:opacity-60 text-primary-foreground font-medium text-sm rounded-xl transition-all shadow-sm hover:shadow-md shadow-primary/20"
           >
             {loading && (
-              <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <span className="w-4 h-4 border-2 border-primary-foreground border-t-transparent rounded-full animate-spin" />
             )}
             <span>{loading ? 'Logowanie...' : 'Zaloguj się'}</span>
           </button>
         </form>
 
         {isKlient ? (
-          <div className="pt-4 border-t border-slate-100 text-center space-y-3">
-            <p className="text-xs text-slate-500">
+          <div className="pt-4 border-t border-border/60 text-center space-y-3">
+            <p className="text-xs text-muted-foreground">
               Nie masz jeszcze konta?{' '}
-              <Link to="/rejestracja" className="font-semibold text-teal-700 hover:underline">
+              <Link to="/rejestracja" className="font-semibold text-primary hover:underline">
                 Zarejestruj się
               </Link>
             </p>
             <div>
               <Link
                 to="/panel/login"
-                className="text-xs text-slate-400 hover:text-slate-600 transition-colors"
+                className="text-xs text-muted-foreground hover:text-foreground transition-colors"
               >
                 Logowanie dla personelu
               </Link>
             </div>
           </div>
         ) : (
-          <div className="pt-4 border-t border-slate-100 text-center">
+          <div className="pt-4 border-t border-border/60 text-center">
             <Link
               to="/login"
-              className="text-xs text-slate-400 hover:text-slate-600 transition-colors"
+              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
             >
               ← Powrót do logowania klienta
             </Link>
