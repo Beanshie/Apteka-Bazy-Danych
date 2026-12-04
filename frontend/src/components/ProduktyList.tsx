@@ -166,9 +166,9 @@ export const ProduktyList: React.FC = () => {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-slate-900">Katalog produktów</h1>
+        <h1 className="text-2xl font-bold text-foreground">Katalog produktów</h1>
         {!loading && (
-          <span className="text-xs text-slate-500">
+          <span className="text-xs text-muted-foreground">
             Wyświetlono {filtered.length} z {produkty.length}
           </span>
         )}
@@ -179,7 +179,7 @@ export const ProduktyList: React.FC = () => {
         {/* Wiersz 1: wyszukiwarka + sortowanie */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="relative flex-1 w-full sm:max-w-md">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-muted-foreground">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path
                   strokeLinecap="round"
@@ -194,7 +194,7 @@ export const ProduktyList: React.FC = () => {
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Szukaj produktu po nazwie..."
-              className="w-full pl-10 pr-4 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-900 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all placeholder:text-slate-400"
+              className="w-full pl-10 pr-4 py-2 bg-card border border-input rounded-xl text-sm text-foreground shadow-xs focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary transition-all placeholder:text-muted-foreground"
             />
           </div>
 
@@ -202,7 +202,7 @@ export const ProduktyList: React.FC = () => {
             aria-label="Sortuj produkty"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as SortOption)}
-            className="w-full sm:w-auto px-3.5 py-2 bg-white border border-slate-200 rounded-xl text-sm text-slate-700 shadow-xs focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 transition-all cursor-pointer"
+            className="w-full sm:w-auto px-3.5 py-2 bg-card border border-input rounded-xl text-sm text-foreground shadow-xs focus:outline-none focus:ring-2 focus:ring-ring/20 focus:border-primary transition-all cursor-pointer"
           >
             <option value="default">Sortuj: Domyślnie</option>
             <option value="price_asc">Cena: rosnąco</option>
@@ -223,8 +223,8 @@ export const ProduktyList: React.FC = () => {
               onClick={() => setSelectedKategoria('')}
               className={`rounded-full px-3.5 py-1.5 text-sm font-medium border transition-colors cursor-pointer ${
                 selectedKategoria === ''
-                  ? 'bg-teal-600 text-white border-teal-600'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  ? 'bg-primary text-primary-foreground border-primary'
+                  : 'bg-card text-foreground/80 border-border hover:bg-muted'
               }`}
             >
               Wszystkie
@@ -240,8 +240,8 @@ export const ProduktyList: React.FC = () => {
                   onClick={() => setSelectedKategoria(value)}
                   className={`rounded-full px-3.5 py-1.5 text-sm font-medium border transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-teal-600 text-white border-teal-600'
-                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                      ? 'bg-primary text-primary-foreground border-primary'
+                      : 'bg-card text-foreground/80 border-border hover:bg-muted'
                   }`}
                 >
                   {k.nazwa_kategorii}
@@ -254,7 +254,7 @@ export const ProduktyList: React.FC = () => {
             <div
               role="group"
               aria-label="Filtruj według typu recepty"
-              className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5"
+              className="inline-flex rounded-lg border border-border bg-card p-0.5"
             >
               {RX_FILTER_OPTIONS.map((option) => {
                 const isActive = rxFilter === option.value;
@@ -266,8 +266,8 @@ export const ProduktyList: React.FC = () => {
                     onClick={() => setRxFilter(option.value)}
                     className={`px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                       isActive
-                        ? 'bg-teal-600 text-white'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {option.label}
@@ -276,12 +276,12 @@ export const ProduktyList: React.FC = () => {
               })}
             </div>
 
-            <label className="inline-flex items-center gap-2 text-sm text-slate-700 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 text-sm text-foreground/80 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={onlyAvailable}
                 onChange={(e) => setOnlyAvailable(e.target.checked)}
-                className="h-4 w-4 rounded border-slate-300 accent-teal-600 cursor-pointer"
+                className="h-4 w-4 rounded border-input accent-primary cursor-pointer"
               />
               <span>Tylko dostępne</span>
             </label>
@@ -290,7 +290,7 @@ export const ProduktyList: React.FC = () => {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="text-sm font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer"
+                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
               >
                 Wyczyść filtry
               </button>
@@ -301,24 +301,24 @@ export const ProduktyList: React.FC = () => {
 
       {/* Błąd */}
       {error && (
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-5 text-rose-900">
-          <h3 className="font-semibold text-rose-950">
+        <div className="bg-destructive/10 border border-destructive/25 rounded-2xl p-5 text-destructive">
+          <h3 className="font-semibold">
             Nie udało się pobrać listy produktów
           </h3>
-          <p className="text-xs sm:text-sm text-rose-800 mt-1">{error}</p>
+          <p className="text-xs sm:text-sm opacity-90 mt-1">{error}</p>
         </div>
       )}
 
       {/* Siatka kart produktów */}
       {loading ? (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-24 flex flex-col items-center justify-center gap-3">
-          <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-medium text-slate-600">Pobieranie listy produktów...</p>
+        <div className="bg-card rounded-2xl shadow-sm border border-border/80 py-24 flex flex-col items-center justify-center gap-3">
+          <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm font-medium text-muted-foreground">Pobieranie listy produktów...</p>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 py-16 text-center space-y-2">
-          <p className="text-slate-700 font-medium">Brak produktów do wyświetlenia</p>
-          <p className="text-xs text-slate-400">
+        <div className="bg-card rounded-2xl shadow-sm border border-border/80 py-16 text-center space-y-2">
+          <p className="text-foreground font-medium">Brak produktów do wyświetlenia</p>
+          <p className="text-xs text-muted-foreground">
             Spróbuj zmienić wyszukiwaną frazę lub wyczyścić aktywne filtry.
           </p>
         </div>
@@ -334,12 +334,12 @@ export const ProduktyList: React.FC = () => {
             return (
               <article
                 key={produkt.id_produktu}
-                className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden flex flex-col hover:shadow-md hover:border-slate-300/80 transition-all"
+                className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden flex flex-col hover:shadow-md hover:border-border transition-all"
               >
                 {/* Góra karty: obszar wizualny z ikoną kategorii + RxBadge */}
                 <Link
                   to={`/produkty/${produkt.id_produktu}`}
-                  className="relative h-36 bg-gradient-to-br from-slate-50 to-teal-50/60 flex items-center justify-center border-b border-slate-100 group"
+                  className="relative h-36 bg-gradient-to-br from-muted/50 to-accent/60 flex items-center justify-center border-b border-border/60 group"
                 >
                   <div className="transform group-hover:scale-105 transition-transform duration-200">
                     <CategoryIcon categoryName={kat?.nazwa_kategorii} />
@@ -353,13 +353,13 @@ export const ProduktyList: React.FC = () => {
 
                 {/* Środek karty: kategoria, nazwa, dostępność */}
                 <div className="p-4 flex-1 flex flex-col gap-2">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 truncate">
+                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground truncate">
                     {kat ? kat.nazwa_kategorii : 'Produkt apteczny'}
                   </p>
 
                   <Link
                     to={`/produkty/${produkt.id_produktu}`}
-                    className="font-semibold text-slate-900 hover:text-teal-700 leading-snug line-clamp-2 transition-colors"
+                    className="font-semibold text-card-foreground hover:text-primary leading-snug line-clamp-2 transition-colors"
                   >
                     {produkt.nazwa_produktu}
                   </Link>
@@ -370,8 +370,8 @@ export const ProduktyList: React.FC = () => {
                 </div>
 
                 {/* Dół karty: cena + przycisk Dodaj do koszyka */}
-                <div className="px-4 pb-4 pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
-                  <span className="text-lg font-bold text-slate-900 whitespace-nowrap">
+                <div className="px-4 pb-4 pt-3 border-t border-border/60 flex items-center justify-between gap-2">
+                  <span className="text-lg font-bold text-card-foreground whitespace-nowrap">
                     {zl(produkt.cena)}
                   </span>
 
@@ -382,8 +382,8 @@ export const ProduktyList: React.FC = () => {
                       onClick={() => handleAddToCart(produkt)}
                       className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
                         isJustAdded
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-teal-600 hover:bg-teal-700 active:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white shadow-sm shadow-teal-600/20'
+                          ? 'bg-emerald-600 text-primary-foreground'
+                          : 'bg-primary hover:bg-primary/90 active:bg-primary/80 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed text-primary-foreground shadow-sm shadow-primary/20'
                       }`}
                     >
                       {isJustAdded

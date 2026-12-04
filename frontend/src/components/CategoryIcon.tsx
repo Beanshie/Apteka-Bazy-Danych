@@ -10,7 +10,7 @@ export const CategoryIcon = ({
   // Witaminy i suplementy — liść
   if (name.includes('witamin') || name.includes('suplement')) {
     return (
-      <svg className={`${className} text-teal-600/80`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <svg className={`${className} text-primary/80`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path
           strokeLinecap="round"
           strokeLinejoin="round"
@@ -79,7 +79,7 @@ export const CategoryIcon = ({
 
   // Domyślna ikona leku (krzyżyk apteczny)
   return (
-    <svg className={`${className} text-teal-600/75`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <svg className={`${className} text-primary/75`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
       <path
         strokeLinecap="round"
         strokeLinejoin="round"

@@ -7,7 +7,7 @@ import { produktyService } from '../services/produktyService';
 import { kategorieService } from '../services/kategorieService';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { RxBadge, StockBadge } from './Badges';
+import { RxBadge, STATUS_VARIANT_STYLES, StockBadge } from './Badges';
 import { CategoryIcon } from './CategoryIcon';
 import { zl } from '../utils/format';
 
@@ -62,8 +62,8 @@ export const ProduktDetails: React.FC = () => {
   if (loading) {
     return (
       <div className="py-24 flex flex-col items-center gap-3">
-        <div className="w-9 h-9 border-[3px] border-teal-600 border-t-transparent rounded-full animate-spin" />
-        <p className="text-sm font-medium text-slate-600">Ładowanie produktu...</p>
+        <div className="w-9 h-9 border-[3px] border-primary border-t-transparent rounded-full animate-spin" />
+        <p className="text-sm font-medium text-muted-foreground">Ładowanie produktu...</p>
       </div>
     );
   }
@@ -71,10 +71,10 @@ export const ProduktDetails: React.FC = () => {
   if (error || !produkt) {
     return (
       <div className="space-y-4">
-        <Link to="/" className="text-sm text-slate-500 hover:text-teal-700">
+        <Link to="/" className="text-sm text-muted-foreground hover:text-primary">
           ← Wróć do katalogu produktów
         </Link>
-        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-5 text-rose-900 text-sm">
+        <div className="bg-destructive/10 border border-destructive/25 rounded-2xl p-5 text-destructive text-sm">
           {error ?? 'Nie znaleziono produktu.'}
         </div>
       </div>
@@ -96,25 +96,25 @@ export const ProduktDetails: React.FC = () => {
     <div className="space-y-6">
       <Link
         to="/"
-        className="inline-flex items-center gap-1 text-sm text-slate-500 hover:text-teal-700 transition-colors"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary transition-colors"
       >
         ← Wróć do katalogu produktów
       </Link>
 
       {/* Główna karta produktu */}
-      <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 sm:p-8 grid md:grid-cols-2 gap-8 items-start">
-        <div className="aspect-square max-h-80 w-full rounded-2xl bg-gradient-to-br from-slate-50 to-teal-50/70 border border-slate-100 flex items-center justify-center">
+      <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-6 sm:p-8 grid md:grid-cols-2 gap-8 items-start">
+        <div className="aspect-square max-h-80 w-full rounded-2xl bg-gradient-to-br from-muted/50 to-accent/70 border border-border/60 flex items-center justify-center">
           <CategoryIcon categoryName={kategoria?.nazwa_kategorii} className="w-28 h-28" />
         </div>
 
         <div className="space-y-5">
           {kategoria && (
-            <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+            <p className="text-xs font-semibold uppercase tracking-wider text-primary">
               {kategoria.nazwa_kategorii}
             </p>
           )}
 
-          <h2 className="text-2xl font-bold text-slate-900 leading-tight">
+          <h2 className="text-2xl font-bold text-card-foreground leading-tight">
             {produkt.nazwa_produktu}
           </h2>
 
@@ -123,13 +123,15 @@ export const ProduktDetails: React.FC = () => {
             <StockBadge qty={stock} />
           </div>
 
-          <div className="pt-4 border-t border-slate-100">
-            <p className="text-3xl font-bold text-slate-900">{zl(produkt.cena)}</p>
-            <p className="text-xs text-slate-400 mt-1">cena brutto za 1 opakowanie</p>
+          <div className="pt-4 border-t border-border/60">
+            <p className="text-3xl font-bold text-card-foreground">{zl(produkt.cena)}</p>
+            <p className="text-xs text-muted-foreground mt-1">cena brutto za 1 opakowanie</p>
           </div>
 
           {produkt.wymaga_recepty && (
-            <p className="text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded-xl p-3">
+            <p
+              className={`text-xs border rounded-xl p-3 ${STATUS_VARIANT_STYLES.purple.container}`}
+            >
               Ten produkt jest wydawany wyłącznie z przepisu lekarza (wymagana ważna e-recepta).
             </p>
           )}
@@ -137,24 +139,24 @@ export const ProduktDetails: React.FC = () => {
           {!isEmployee && (
             <div className="space-y-3 pt-2">
               <div className="flex items-center gap-3">
-                <span className="text-sm text-slate-600">Ilość:</span>
-                <div className="inline-flex items-center border border-slate-200 rounded-xl overflow-hidden">
+                <span className="text-sm text-muted-foreground">Ilość:</span>
+                <div className="inline-flex items-center border border-border rounded-xl overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setQty(Math.max(1, q - 1))}
                     disabled={maxQty === 0 || q <= 1}
-                    className="w-9 h-9 text-lg text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                    className="w-9 h-9 text-lg text-muted-foreground hover:bg-muted/50 disabled:opacity-40"
                   >
                     −
                   </button>
-                  <span className="w-10 text-center text-sm font-semibold">
+                  <span className="w-10 text-center text-sm font-semibold text-foreground">
                     {maxQty === 0 ? 0 : q}
                   </span>
                   <button
                     type="button"
                     onClick={() => setQty(Math.min(maxQty, q + 1))}
                     disabled={maxQty === 0 || q >= maxQty}
-                    className="w-9 h-9 text-lg text-slate-600 hover:bg-slate-50 disabled:opacity-40"
+                    className="w-9 h-9 text-lg text-muted-foreground hover:bg-muted/50 disabled:opacity-40"
                   >
                     +
                   </button>
@@ -165,7 +167,7 @@ export const ProduktDetails: React.FC = () => {
                 type="button"
                 onClick={handleAdd}
                 disabled={maxQty === 0}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-teal-600 hover:bg-teal-700 active:bg-teal-800 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white font-semibold text-sm rounded-xl transition-all shadow-sm shadow-teal-600/20"
+                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-primary hover:bg-primary/90 active:bg-primary/80 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed text-primary-foreground font-semibold text-sm rounded-xl transition-all shadow-sm shadow-primary/20"
               >
                 {stock === 0
                   ? 'Produkt niedostępny'
@@ -175,9 +177,11 @@ export const ProduktDetails: React.FC = () => {
               </button>
 
               {added && (
-                <div className="flex items-center justify-between text-sm bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3">
+                <div
+                  className={`flex items-center justify-between text-sm border rounded-xl px-4 py-3 ${STATUS_VARIANT_STYLES.success.container}`}
+                >
                   <span>Dodano do koszyka ✓</span>
-                  <Link to="/koszyk" className="font-semibold underline hover:text-emerald-900">
+                  <Link to="/koszyk" className="font-semibold underline">
                     Przejdź do koszyka
                   </Link>
                 </div>
@@ -189,9 +193,9 @@ export const ProduktDetails: React.FC = () => {
 
       {/* Informacje o produkcie (tylko realnie dostępne dane opisowe) */}
       {kategoria?.opis && (
-        <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-6 space-y-2">
-          <h3 className="text-base font-bold text-slate-900">Informacje o produkcie</h3>
-          <p className="text-sm text-slate-600 leading-relaxed">{kategoria.opis}</p>
+        <section className="bg-card rounded-2xl shadow-sm border border-border/80 p-6 space-y-2">
+          <h3 className="text-base font-bold text-card-foreground">Informacje o produkcie</h3>
+          <p className="text-sm text-muted-foreground leading-relaxed">{kategoria.opis}</p>
         </section>
       )}
     </div>
