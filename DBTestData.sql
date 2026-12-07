@@ -1,9 +1,10 @@
+-- Dane testowe SQL (zaktualizowane o wszystkie zmiany V04)
 SET FOREIGN_KEY_CHECKS = 0;
 
 DELETE FROM Platnosc;
 DELETE FROM Szczegol_Zamowienia;
-DELETE FROM Zamowienie;
 DELETE FROM Recepta;
+DELETE FROM Zamowienie;
 DELETE FROM Produkt;
 DELETE FROM Adres_Klienta;
 DELETE FROM Klient;
@@ -14,8 +15,8 @@ DELETE FROM Kategoria;
 -- Resetowanie liczników auto_increment
 ALTER TABLE Platnosc AUTO_INCREMENT = 1;
 ALTER TABLE Szczegol_Zamowienia AUTO_INCREMENT = 1;
-ALTER TABLE Zamowienie AUTO_INCREMENT = 1;
 ALTER TABLE Recepta AUTO_INCREMENT = 1;
+ALTER TABLE Zamowienie AUTO_INCREMENT = 1;
 ALTER TABLE Produkt AUTO_INCREMENT = 1;
 ALTER TABLE Adres_Klienta AUTO_INCREMENT = 1;
 ALTER TABLE Klient AUTO_INCREMENT = 1;
@@ -42,12 +43,12 @@ INSERT INTO Dostawca (nazwa_firmy, nip, telefon, email) VALUES
 ('Salus International Sp. z o.o.', '6340125421', '327885500', 'bok@salusint.com.pl');
 
 -- pracownik (personel apteki: farmaceuci, kierownicy, administratorzy)
--- hasło dla wszystkich kont testowych: "$2y$10$e8t13hrkp1ql.7qk7ws6uo8d1y.ww1v4wz.8d9a0b1c2d3e4f5g6" (hasz bcrypt)
-INSERT INTO Pracownik (login, haslo, imie, nazwisko, rola, aktywny) VALUES
-('admin_apteka', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Tomasz', 'Zarządca', 'ADMIN', 1),
-('mgr_kowalska', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Ewa', 'Kowalska', 'FARMACEUTA', 1),
-('kierownik_jan', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Jan', 'Nowakowski', 'KIEROWNIK', 1),
-('mgr_adamski', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Piotr', 'Adamski', 'FARMACEUTA', 1);
+-- hasło dla wszystkich kont testowych: "$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6" (hasz bcrypt)
+INSERT INTO Pracownik (email, haslo, imie, nazwisko, rola, aktywny) VALUES
+('t.zarzadca@apteka.pl', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Tomasz', 'Zarządca', 'ADMIN', 1),
+('e.kowalska@apteka.pl', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Ewa', 'Kowalska', 'FARMACEUTA', 1),
+('j.nowakowski@apteka.pl', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Jan', 'Nowakowski', 'KIEROWNIK', 1),
+('p.adamski@apteka.pl', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Piotr', 'Adamski', 'FARMACEUTA', 1);
 
 -- klient (konta zarejestrowanych pacjentów)
 INSERT INTO Klient (imie, nazwisko, email, haslo, telefon, data_rejestracji) VALUES
@@ -59,44 +60,44 @@ INSERT INTO Klient (imie, nazwisko, email, haslo, telefon, data_rejestracji) VAL
 ('Zofia', 'Lewandowska', 'z.lewandowska@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', '606123456', '2026-10-01 12:10:00');
 
 -- adres_klienta (książka adresowa powiązana z klientami)
-INSERT INTO Adres_Klienta (id_klienta, ulica, numer_domu, numer_mieszkania, kod_pocztowy, miasto) VALUES
-(1, 'Floriańska', '12', '4', '31-021', 'Kraków'),
-(2, 'Marszałkowska', '105a', NULL, '00-110', 'Warszawa'),
-(3, 'Piotrkowska', '88', '12', '90-004', 'Łódź'),
-(4, 'Słoneczna', '5', NULL, '80-001', 'Gdańsk'),
-(1, 'Karmelicka', '20', '2', '31-131', 'Kraków'),
-(5, 'Świdnicka', '14', '7', '50-068', 'Wrocław'),
-(6, 'Półwiejska', '32', NULL, '61-888', 'Poznań');
+INSERT INTO Adres_Klienta (id_klienta, ulica, numer_domu, numer_mieszkania, kod_pocztowy, miasto, zapisane) VALUES
+(1, 'Floriańska', '12', '4', '31-021', 'Kraków', 1),
+(2, 'Marszałkowska', '105a', NULL, '00-110', 'Warszawa', 1),
+(3, 'Piotrkowska', '88', '12', '90-004', 'Łódź', 1),
+(4, 'Słoneczna', '5', NULL, '80-001', 'Gdańsk', 1),
+(1, 'Karmelicka', '20', '2', '31-131', 'Kraków', 1),
+(5, 'Świdnicka', '14', '7', '50-068', 'Wrocław', 1),
+(6, 'Półwiejska', '32', NULL, '61-888', 'Poznań', 1);
 
--- produkt (Leki OTC, leki Rx i suplementy z flagami oraz stanami)
-INSERT INTO Produkt (id_kategorii, id_dostawcy, nazwa_produktu, cena, stan_magazynowy, wymaga_recepty) VALUES
-(1, 1, 'Paracetamol Polfa 500mg', 12.50, 150, 0),
-(1, 2, 'Ibuprom Max 400mg', 18.99, 85, 0),
-(2, 1, 'Amotaks 500mg (16 kaps.)', 34.20, 30, 1),
-(3, 2, 'Rutinoscorbin (150 tabl.)', 22.00, 200, 0),
-(2, 3, 'Augmentin 875mg + 125mg', 42.80, 25, 1),
-(5, 2, 'Starazolin Krople do oczu', 15.30, 45, 0),
-(4, 1, 'Controloc Control 20mg', 19.50, 60, 0),
-(3, 4, 'Mag B6 Forte (60 tabl.)', 27.90, 110, 0),
-(2, 3, 'Xanax 0.5mg (30 tabl.)', 45.00, 15, 1),
-(6, 4, 'Alantan Plus Maść 35g', 14.80, 70, 0);
-
--- recepta (ewidencja e-recept pacjentów)
-INSERT INTO Recepta (id_klienta, kod_recepty, pesel_pacjenta, status_recepty) VALUES
-(2, '1234', '92041201234', 'ZREALIZOWANA'),
-(3, '5678', '85072005678', 'ZWERYFIKOWANA'),
-(4, '9999', '78110309999', 'NOWA'),
-(1, '4321', '80011501234', 'ZWERYFIKOWANA'),
-(5, '7788', '95092809876', 'NOWA');
+-- produkt (Leki OTC, leki Rx i suplementy z pełnym opisem, zdjęciami i flagą aktywności)
+INSERT INTO Produkt (id_kategorii, id_dostawcy, nazwa_produktu, cena, stan_magazynowy, wymaga_recepty, zdjecia_url, skladniki_aktywne, dawkowanie, opis, aktywny) VALUES
+(1, 1, 'Paracetamol Polfa 500mg', 12.50, 150, 0, '/images/paracetamol-polfa-500mg.png', 'Paracetamolum 500 mg', 'Dorośli i młodzież powyżej 12 lat: 1-2 tabletki co 4-6 godzin (maks. 8 tabletek na dobę).', 'Lek przeciwbólowy i przeciwgorączkowy stosowany w bólach głowy, zębów, mięśni oraz w stanach grypopodobnych.', 1),
+(1, 2, 'Ibuprom Max 400mg', 18.99, 85, 0, '/images/ibuprom-max-400mg.png', 'Ibuprofenum 400 mg', 'Dorośli i dzieci powyżej 12 lat: 1 tabletka co 4 godziny po posiłku (maks. 3 tabletki na dobę).', 'Lek o działaniu przeciwbólowym, przeciwzapalnym i przeciwgorączkowym w postaci tabletek powlekanych.', 1),
+(2, 1, 'Amotaks 500mg (16 kaps.)', 34.20, 30, 1, '/images/amotaks-500mg.png', 'Amoxicillinum 500 mg', 'Według ściśle określonych zaleceń lekarza; zwykle 500 mg co 8 godzin.', 'Antybiotyk beta-laktamowy z grupy penicylin o szerokim spektrum działania przeciwbakteryjnego (wydawany na receptę).', 1),
+(3, 2, 'Rutinoscorbin (150 tabl.)', 22.00, 200, 0, '/images/rutinoscorbin.png', 'Rutosidum 25 mg, Acidum ascorbicum 100 mg', 'Profilaktycznie: 1-2 tabletki na dobę. W stanach niedoboru: 1-2 tabletki 2-4 razy na dobę.', 'Preparat łączący rutozyd i witaminę C, wspierający odporność oraz uszczelniający naczynia krwionośne.', 1),
+(2, 3, 'Augmentin 875mg + 125mg', 42.80, 25, 1, '/images/augmentin-875mg.png', 'Amoxicillinum 875 mg, Acidum clavulanicum 125 mg', 'Według zaleceń lekarza; zwykle 1 tabletka dwa razy na dobę na początku posiłku.', 'Antybiotyk złożony stosowany w leczeniu bakteryjnych zakażeń dróg oddechowych, moczowych i skóry (lek Rx).', 1),
+(5, 2, 'Starazolin Krople do oczu', 15.30, 45, 0, '/images/starazolin-krople.png', 'Tetryzolini hydrochloridum 0,5 mg/ml', '1-2 krople do worka spojówkowego 2-3 razy na dobę; nie stosować dłużej niż 3-5 dni.', 'Krople do oczu zmniejszające przekrwienie i obrzęk spojówek wywołany podrażnieniem lub alergią.', 1),
+(4, 1, 'Controloc Control 20mg', 19.50, 60, 0, '/images/controloc-control-20mg.png', 'Pantoprazolum 20 mg', '1 tabletka dojelitowa (20 mg) raz na dobę przed posiłkiem, popijając wodą.', 'Inhibitor pompy protonowej stosowany w krótkotrwałym leczeniu objawów choroby refluksowej przełyku (zgaga).', 1),
+(3, 4, 'Mag B6 Forte (60 tabl.)', 27.90, 110, 0, '/images/mag-b6-forte.png', 'Magnesii citras 100 mg jonów Mg2+, Pyridoxini hydrochloridum 10 mg', 'Dorośli: 3-4 tabletki na dobę w 2 lub 3 dawkach podzielonych podczas posiłku.', 'Lek uzupełniający niedobory magnezu i witaminy B6, wspierający układ nerwowy i mięśniowy.', 1),
+(2, 3, 'Xanax 0.5mg (30 tabl.)', 45.00, 15, 1, '/images/xanax-05mg.png', 'Alprazolamum 0,5 mg', 'Ściśle według indywidualnego schematu ustalonego przez lekarza prowadzącego.', 'Lek przeciwlękowy z grupy pochodnych benzodiazepiny stosowany w krótkotrwałym leczeniu stanów lękowych (lek Rx).', 1),
+(6, 4, 'Alantan Plus Maść 35g', 14.80, 70, 0, '/images/alantan-plus-masc.png', 'Allantoinum 20 mg/g, Dexpanthenolum 50 mg/g', 'Miejscowo na skórę kilka razy na dobę, delikatnie wcierając w zmienione miejsca.', 'Maść pielęgnacyjno-regenerująca przyspieszająca gojenie drobnych otarć, podrażnień i przesuszeń naskórka.', 1);
 
 -- zamowienie (nagłówki transakcji zakupu)
-INSERT INTO Zamowienie (id_klienta, id_adresu, data_zamowienia, status_zamowienia, suma_calkowita) VALUES
-(1, 1, '2026-10-01 10:15:00', 'ZREALIZOWANE', 47.00),
-(2, 2, '2026-10-05 12:30:00', 'ZREALIZOWANE', 53.19),
-(3, 3, '2026-10-12 18:45:00', 'W_REALIZACJI', 85.60),
-(4, 4, '2026-10-18 16:10:00', 'NOWE', 34.20),
-(5, 6, '2026-10-22 09:20:00', 'OPLACONE', 53.28),
-(6, 7, '2026-10-25 14:00:00', 'WYSLANE', 63.50);
+INSERT INTO Zamowienie (id_klienta, id_adresu, sposob_dostawy, punkt_odbioru, data_zamowienia, status_zamowienia, suma_calkowita) VALUES
+(1, 1, 'KURIER', NULL, '2026-10-01 10:15:00', 'ZREALIZOWANE', 47.00),
+(2, NULL, 'PACZKOMAT', 'Paczkomat WAW14M, ul. Marszałkowska 105, Warszawa', '2026-10-05 12:30:00', 'ZREALIZOWANE', 53.19),
+(3, NULL, 'ODBIOR_OSOBISTY', 'Apteka Główna, ul. Piotrkowska 88, Łódź', '2026-10-12 18:45:00', 'W_REALIZACJI', 85.60),
+(4, 4, 'KURIER', NULL, '2026-10-18 16:10:00', 'NOWE', 34.20),
+(5, 6, 'KURIER', NULL, '2026-10-22 09:20:00', 'OPLACONE', 53.28),
+(6, 7, 'KURIER', NULL, '2026-10-25 14:00:00', 'WYSLANE', 63.50);
+
+-- recepta (ewidencja e-recept pacjentów)
+INSERT INTO Recepta (id_klienta, kod_recepty, pesel_pacjenta, status_recepty, powod_odrzucenia, data_wystawienia, id_zamowienia) VALUES
+(2, '1234', '92041201234', 'ZREALIZOWANA', NULL, '2026-10-04', 2),
+(3, '5678', '85072005678', 'ZWERYFIKOWANA', NULL, '2026-10-11', 3),
+(4, '9999', '78110309999', 'NOWA', NULL, '2026-10-17', 4),
+(1, '4321', '80011501234', 'ZWERYFIKOWANA', NULL, '2026-10-20', NULL),
+(5, '7788', '95092809876', 'NOWA', NULL, '2026-10-21', NULL);
 
 -- szczegol_zamowienia (pozycje transakcji ze snapshotem ceny i id_recepty)
 INSERT INTO Szczegol_Zamowienia (id_zamowienia, id_produktu, id_recepty, ilosc, cena_jednostkowa) VALUES
