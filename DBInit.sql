@@ -1,7 +1,8 @@
--- Plik inicjacyjny SQL (zaktualizowany o wszystkie zmiany V04)
+-- Plik inicjacyjny SQL (zaktualizowany o wszystkie zmiany V04 i V05)
 -- Silnik: MariaDB / MySQL (InnoDB, UTF-8 utf8mb4)
 SET FOREIGN_KEY_CHECKS = 0;
 
+DROP TABLE IF EXISTS Log_Audyt_Apteki;
 DROP TABLE IF EXISTS Platnosc;
 DROP TABLE IF EXISTS Szczegol_Zamowienia;
 DROP TABLE IF EXISTS Recepta;
@@ -70,7 +71,7 @@ CREATE TABLE Adres_Klienta (
 
 CREATE INDEX idx_adres_klient ON Adres_Klienta (id_klienta);
 
--- PRODUKT (KATALOG LEKÓW I SUPLEMENTÓW)
+-- PRODUKT (KATALOG LEKÓW I SUPLEMENTÓW, z wersjonowaniem systemowym)
 CREATE TABLE Produkt (
     id_produktu       INT AUTO_INCREMENT PRIMARY KEY,
     id_kategorii      INT NOT NULL,
@@ -90,7 +91,7 @@ CREATE TABLE Produkt (
         REFERENCES Dostawca (id_dostawcy) ON DELETE RESTRICT,
     CONSTRAINT chk_produkt_cena CHECK (cena >= 0),
     CONSTRAINT chk_produkt_stan CHECK (stan_magazynowy >= 0)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci WITH SYSTEM VERSIONING;
 
 CREATE INDEX idx_produkt_kategoria ON Produkt (id_kategorii);
 CREATE INDEX idx_produkt_dostawca ON Produkt (id_dostawcy);
@@ -116,7 +117,7 @@ CREATE TABLE Zamowienie (
 CREATE INDEX idx_zamowienie_klient ON Zamowienie (id_klienta);
 CREATE INDEX idx_zamowienie_status ON Zamowienie (status_zamowienia);
 
--- recepta lekarska
+-- recepta lekarska (z wersjonowaniem systemowym)
 CREATE TABLE Recepta (
     id_recepty       INT AUTO_INCREMENT PRIMARY KEY,
     id_klienta       INT NOT NULL,
@@ -132,7 +133,7 @@ CREATE TABLE Recepta (
         REFERENCES Zamowienie (id_zamowienia) ON DELETE SET NULL,
     CONSTRAINT chk_recepta_kod_4cyfry CHECK (kod_recepty REGEXP '^[0-9]{4}$'),
     CONSTRAINT chk_recepta_status CHECK (status_recepty IN ('NOWA', 'ZWERYFIKOWANA', 'ZREALIZOWANA', 'ODRZUCONA'))
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci WITH SYSTEM VERSIONING;
 
 CREATE INDEX idx_recepta_klient ON Recepta (id_klienta);
 CREATE INDEX idx_recepta_zamowienie ON Recepta (id_zamowienia);
@@ -170,3 +171,20 @@ CREATE TABLE Platnosc (
         REFERENCES Zamowienie (id_zamowienia) ON DELETE CASCADE,
     CONSTRAINT chk_platnosc_status CHECK (status_platnosci IN ('OCZEKUJACA', 'OPLACONA', 'NIEUDANA', 'ANULOWANA', 'ZWROCONA'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- dziennik audytowy apteki (tabela partycjonowana zakresowo po roku zdarzenia)
+CREATE TABLE Log_Audyt_Apteki (
+    id_logu        BIGINT AUTO_INCREMENT,
+    nazwa_tabeli   VARCHAR(50) NOT NULL,
+    id_rekordu     INT NOT NULL,
+    operacja       ENUM('INSERT', 'UPDATE', 'DELETE') NOT NULL,
+    opis_zdarzenia VARCHAR(255) NOT NULL,
+    data_zdarzenia DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id_logu, data_zdarzenia)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+PARTITION BY RANGE (YEAR(data_zdarzenia)) (
+    PARTITION p2025    VALUES LESS THAN (2026),
+    PARTITION p2026    VALUES LESS THAN (2027),
+    PARTITION p2027    VALUES LESS THAN (2028),
+    PARTITION p_future VALUES LESS THAN MAXVALUE
+);
