@@ -43,21 +43,21 @@ INSERT INTO Dostawca (nazwa_firmy, nip, telefon, email) VALUES
 ('Salus International Sp. z o.o.', '6340125421', '327885500', 'bok@salusint.com.pl');
 
 -- pracownik (personel apteki: farmaceuci, kierownicy, administratorzy)
--- hasło dla wszystkich kont testowych: "$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6" (hasz bcrypt)
+-- hasło dla wszystkich kont testowych (Pracownik i Klient): "haslo123" (poniżej wygenerowany 60-znakowy hash BCrypt)
 INSERT INTO Pracownik (email, haslo, imie, nazwisko, rola, aktywny) VALUES
-('t.zarzadca@apteka.pl', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Tomasz', 'Zarządca', 'ADMIN', 1),
-('e.kowalska@apteka.pl', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Ewa', 'Kowalska', 'FARMACEUTA', 1),
-('j.nowakowski@apteka.pl', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Jan', 'Nowakowski', 'KIEROWNIK', 1),
-('p.adamski@apteka.pl', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Piotr', 'Adamski', 'FARMACEUTA', 1);
+('t.zarzadca@apteka.pl', '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu', 'Tomasz', 'Zarządca', 'ADMIN', 1),
+('e.kowalska@apteka.pl', '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu', 'Ewa', 'Kowalska', 'FARMACEUTA', 1),
+('j.nowakowski@apteka.pl', '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu', 'Jan', 'Nowakowski', 'KIEROWNIK', 1),
+('p.adamski@apteka.pl', '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu', 'Piotr', 'Adamski', 'FARMACEUTA', 1);
 
 -- klient (konta zarejestrowanych pacjentów)
 INSERT INTO Klient (imie, nazwisko, email, haslo, telefon, data_rejestracji) VALUES
-('Jan', 'Kowalski', 'j.kowalski@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', '601111222', '2026-09-10 10:15:00'),
-('Anna', 'Nowak', 'a.nowak@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', '602333444', '2026-09-12 14:30:00'),
-('Piotr', 'Wiśniewski', 'p.wisniewski@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', '603555666', '2026-09-15 16:45:00'),
-('Maria', 'Wójcik', 'm.wojcik@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', '604777888', '2026-09-20 11:20:00'),
-('Krzysztof', 'Kamiński', 'k.kaminski@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', '605888999', '2026-09-25 09:00:00'),
-('Zofia', 'Lewandowska', 'z.lewandowska@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', '606123456', '2026-10-01 12:10:00');
+('Jan', 'Kowalski', 'j.kowalski@example.com', '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu', '601111222', '2026-09-10 10:15:00'),
+('Anna', 'Nowak', 'a.nowak@example.com', '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu', '602333444', '2026-09-12 14:30:00'),
+('Piotr', 'Wiśniewski', 'p.wisniewski@example.com', '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu', '603555666', '2026-09-15 16:45:00'),
+('Maria', 'Wójcik', 'm.wojcik@example.com', '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu', '604777888', '2026-09-20 11:20:00'),
+('Krzysztof', 'Kamiński', 'k.kaminski@example.com', '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu', '605888999', '2026-09-25 09:00:00'),
+('Zofia', 'Lewandowska', 'z.lewandowska@example.com', '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu', '606123456', '2026-10-01 12:10:00');
 
 -- adres_klienta (książka adresowa powiązana z klientami)
 INSERT INTO Adres_Klienta (id_klienta, ulica, numer_domu, numer_mieszkania, kod_pocztowy, miasto, zapisane) VALUES

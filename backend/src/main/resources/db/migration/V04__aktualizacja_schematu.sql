@@ -152,3 +152,14 @@ ALTER TABLE Platnosc
 ALTER TABLE Platnosc
     ADD CONSTRAINT chk_platnosc_status
         CHECK (status_platnosci IN ('OCZEKUJACA', 'OPLACONA', 'NIEUDANA', 'ANULOWANA', 'ZWROCONA'));
+
+-- ============================================================================
+-- 7. PRACOWNIK I KLIENT: prawdziwy 60-znakowy hash BCrypt dla kont testowych (hasło: haslo123)
+-- ============================================================================
+UPDATE Pracownik
+SET haslo = '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu'
+WHERE id_pracownika > 0;
+
+UPDATE Klient
+SET haslo = '$2a$10$78NyFMsbsoEMg/pu6rsvQeGiuUIcVr.VhohUtuhzdjCzRm/MzGOYu'
+WHERE id_klienta > 0;
