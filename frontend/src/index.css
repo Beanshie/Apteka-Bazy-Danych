@@ -142,7 +142,7 @@
   --sidebar-ring: #0B5FFF;
 }
 
-/* Clinical Swiss: bezramkowe statusy z kolorowym kwadracikiem ■ przed tekstem */
+/* Clinical Swiss: czysty, bezramkowy tekst statusu w kolorach semantycznych */
 .theme-clinical .status-badge {
   background-color: transparent;
   border-color: transparent;
@@ -150,18 +150,6 @@
   border-radius: 0;
   padding: 0;
   font-weight: 500;
-}
-
-.theme-clinical .status-badge-indicator {
-  display: inline-block;
-  width: 0.4375rem;
-  height: 0.4375rem;
-  border-radius: 1px;
-}
-
-.theme-clinical .status-badge--sm .status-badge-indicator {
-  width: 0.375rem;
-  height: 0.375rem;
 }
 
 @layer base {

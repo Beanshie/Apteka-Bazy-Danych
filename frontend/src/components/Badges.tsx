@@ -33,36 +33,30 @@ export type StatusBadgeVariant =
 
 export const STATUS_VARIANT_STYLES: Record<
   StatusBadgeVariant,
-  { container: string; dot: string; text: string }
+  { container: string; text: string }
 > = {
   success: {
     container: 'bg-status-success/12 text-status-success border-status-success/25',
-    dot: 'bg-status-success',
     text: 'text-status-success',
   },
   warning: {
     container: 'bg-status-warning/14 text-status-warning border-status-warning/30',
-    dot: 'bg-status-warning',
     text: 'text-status-warning',
   },
   info: {
     container: 'bg-status-info/12 text-status-info border-status-info/25',
-    dot: 'bg-status-info',
     text: 'text-status-info',
   },
   purple: {
     container: 'bg-status-rx/12 text-status-rx border-status-rx/25',
-    dot: 'bg-status-rx',
     text: 'text-status-rx',
   },
   destructive: {
     container: 'bg-status-error/12 text-status-error border-status-error/25',
-    dot: 'bg-status-error',
     text: 'text-status-error',
   },
   neutral: {
     container: 'bg-status-neutral/12 text-status-neutral border-status-neutral/25',
-    dot: 'bg-status-neutral',
     text: 'text-status-neutral',
   },
 };
@@ -70,7 +64,6 @@ export const STATUS_VARIANT_STYLES: Record<
 export interface StatusBadgeProps {
   variant: StatusBadgeVariant;
   children: ReactNode;
-  dot?: boolean;
   size?: 'default' | 'sm';
   title?: string;
   className?: string;
@@ -79,7 +72,6 @@ export interface StatusBadgeProps {
 export const StatusBadge = ({
   variant,
   children,
-  dot = false,
   size = 'default',
   title,
   className,
@@ -87,7 +79,7 @@ export const StatusBadge = ({
   const visual = STATUS_VARIANT_STYLES[variant];
   const sizeClass =
     size === 'sm'
-      ? 'status-badge--sm px-2 py-0.5 text-[11px] leading-none'
+      ? 'px-2 py-0.5 text-[11px] leading-none'
       : 'px-2.5 py-0.5 text-xs';
 
   return (
@@ -95,20 +87,12 @@ export const StatusBadge = ({
       title={title}
       data-status-variant={variant}
       className={cn(
-        'status-badge inline-flex items-center gap-1.5 rounded-full font-medium border whitespace-nowrap',
+        'status-badge inline-flex items-center rounded-full font-medium border whitespace-nowrap',
         sizeClass,
         visual.container,
         className,
       )}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'status-badge-indicator w-1.5 h-1.5 rounded-full shrink-0',
-          dot ? 'inline-block' : 'hidden',
-          visual.dot,
-        )}
-      />
       {children}
     </span>
   );
@@ -174,7 +158,7 @@ export const StockBadge = ({
           : 'Dostępny';
 
   return (
-    <StatusBadge variant={variant} dot className={cn('font-medium', className)}>
+    <StatusBadge variant={variant} className={cn('font-medium', className)}>
       {label}
     </StatusBadge>
   );
@@ -207,7 +191,7 @@ export const OrderStatusBadge = ({
     : ORDER_STATUS_LABELS[status] ?? status;
 
   return (
-    <StatusBadge variant={variant} dot>
+    <StatusBadge variant={variant}>
       {label}
     </StatusBadge>
   );
@@ -230,7 +214,7 @@ export const ReceptaStatusBadge = ({ status }: { status: StatusRecepty }) => {
   };
 
   return (
-    <StatusBadge variant={cfg.variant} dot>
+    <StatusBadge variant={cfg.variant}>
       {cfg.label}
     </StatusBadge>
   );
@@ -263,7 +247,7 @@ export const PlatnoscStatusBadge = ({
   const label = EFFECTIVE_PAYMENT_STATUS_LABELS[effectiveStatus] ?? effectiveStatus;
 
   return (
-    <StatusBadge variant={variant} dot>
+    <StatusBadge variant={variant}>
       {label}
     </StatusBadge>
   );
