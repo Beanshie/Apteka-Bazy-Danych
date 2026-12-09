@@ -5,6 +5,8 @@
 -- 30005: required prescription missing; 30006: prescription record missing.
 -- 30007: product record missing during an update.
 -- 30008: address customer mismatch; 30009: address record missing.
+-- 30010: invalid delivery details; 30011: linked prescription and order customer mismatch.
+-- 30012: order linked from a prescription is missing.
 -- Existing items have already reserved stock; do not replay their reservations.
 -- Deploy with the service changes while application writes are stopped:
 -- older service code would apply the stock changes a second time.
@@ -20,10 +22,16 @@ BEGIN
     DECLARE missing_reference BOOLEAN DEFAULT FALSE;
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET missing_reference = TRUE;
 
+    IF (NEW.sposob_dostawy = 'KURIER' AND NEW.id_adresu IS NULL)
+        OR (NEW.sposob_dostawy = 'PACZKOMAT'
+            AND (NEW.punkt_odbioru IS NULL OR NEW.punkt_odbioru NOT REGEXP '[^[:space:]]')) THEN
+        SIGNAL SQLSTATE '23000' SET MYSQL_ERRNO = 30010, MESSAGE_TEXT = 'Niepoprawne dane dostawy';
+    END IF;
+
     -- Shared locks stabilize ownership without serializing orders sharing an address.
     SELECT id_klienta INTO existing_customer FROM Klient
     WHERE id_klienta = NEW.id_klienta LOCK IN SHARE MODE;
-    -- Let FK/NOT NULL constraints reject missing customers and NULL addresses.
+    -- Let the FK reject a missing customer.
     IF NOT missing_reference AND NEW.id_adresu IS NOT NULL THEN
         SELECT id_klienta INTO address_customer FROM Adres_Klienta
         WHERE id_adresu = NEW.id_adresu LOCK IN SHARE MODE;
@@ -42,9 +50,20 @@ FOR EACH ROW
 BEGIN
     DECLARE existing_customer INT;
     DECLARE address_customer INT;
+    DECLARE linked_prescription INT;
     DECLARE missing_reference BOOLEAN DEFAULT FALSE;
     DECLARE reactivating BOOLEAN;
     DECLARE CONTINUE HANDLER FOR NOT FOUND SET missing_reference = TRUE;
+
+    IF NOT (NEW.id_adresu <=> OLD.id_adresu)
+        OR NOT (NEW.sposob_dostawy <=> OLD.sposob_dostawy)
+        OR NOT (NEW.punkt_odbioru <=> OLD.punkt_odbioru) THEN
+        IF (NEW.sposob_dostawy = 'KURIER' AND NEW.id_adresu IS NULL)
+            OR (NEW.sposob_dostawy = 'PACZKOMAT'
+                AND (NEW.punkt_odbioru IS NULL OR NEW.punkt_odbioru NOT REGEXP '[^[:space:]]')) THEN
+            SIGNAL SQLSTATE '23000' SET MYSQL_ERRNO = 30010, MESSAGE_TEXT = 'Niepoprawne dane dostawy';
+        END IF;
+    END IF;
 
     -- Item triggers update totals; only changed ownership/address needs validation.
     IF NOT (NEW.id_klienta <=> OLD.id_klienta) OR NOT (NEW.id_adresu <=> OLD.id_adresu) THEN
@@ -59,6 +78,16 @@ BEGIN
             IF address_customer <> NEW.id_klienta THEN
                 SIGNAL SQLSTATE '23000' SET MYSQL_ERRNO = 30008, MESSAGE_TEXT = 'Adres należy do innego klienta';
             END IF;
+        END IF;
+    END IF;
+
+    IF NOT (NEW.id_klienta <=> OLD.id_klienta) AND existing_customer IS NOT NULL THEN
+        SELECT id_recepty INTO linked_prescription FROM Recepta
+        WHERE id_zamowienia = NEW.id_zamowienia AND id_klienta <> NEW.id_klienta
+        LIMIT 1 LOCK IN SHARE MODE;
+        IF linked_prescription IS NOT NULL THEN
+            SIGNAL SQLSTATE '23000' SET MYSQL_ERRNO = 30011,
+                MESSAGE_TEXT = 'Recepta i zamówienie należą do różnych klientów';
         END IF;
     END IF;
 
@@ -143,6 +172,15 @@ BEGIN
             CLOSE item_cursor;
         END;
     END IF;
+
+    IF OLD.status_zamowienia <> 'ANULOWANE' AND NEW.status_zamowienia = 'ANULOWANE' THEN
+        UPDATE Platnosc
+        SET status_platnosci = CASE status_platnosci
+            WHEN 'OCZEKUJACA' THEN 'ANULOWANA'
+            WHEN 'OPLACONA' THEN 'ZWROCONA'
+        END
+        WHERE id_zamowienia = NEW.id_zamowienia AND status_platnosci IN ('OCZEKUJACA', 'OPLACONA');
+    END IF;
 END//
 
 CREATE TRIGGER zamowienie_before_delete
@@ -170,6 +208,47 @@ BEGIN
             END LOOP;
             CLOSE item_cursor;
         END;
+    END IF;
+END//
+
+CREATE TRIGGER recepta_before_insert
+BEFORE INSERT ON Recepta
+FOR EACH ROW
+BEGIN
+    DECLARE order_customer INT;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET order_customer = NULL;
+
+    IF NEW.id_zamowienia IS NOT NULL THEN
+        SELECT id_klienta INTO order_customer FROM Zamowienie
+        WHERE id_zamowienia = NEW.id_zamowienia LOCK IN SHARE MODE;
+        IF order_customer IS NULL THEN
+            SIGNAL SQLSTATE '23000' SET MYSQL_ERRNO = 30012, MESSAGE_TEXT = 'Nie znaleziono rekordu';
+        END IF;
+        IF order_customer <> NEW.id_klienta THEN
+            SIGNAL SQLSTATE '23000' SET MYSQL_ERRNO = 30011,
+                MESSAGE_TEXT = 'Recepta i zamówienie należą do różnych klientów';
+        END IF;
+    END IF;
+END//
+
+CREATE TRIGGER recepta_before_update
+BEFORE UPDATE ON Recepta
+FOR EACH ROW
+BEGIN
+    DECLARE order_customer INT;
+    DECLARE CONTINUE HANDLER FOR NOT FOUND SET order_customer = NULL;
+
+    IF NEW.id_zamowienia IS NOT NULL
+        AND (NOT (NEW.id_zamowienia <=> OLD.id_zamowienia) OR NOT (NEW.id_klienta <=> OLD.id_klienta)) THEN
+        SELECT id_klienta INTO order_customer FROM Zamowienie
+        WHERE id_zamowienia = NEW.id_zamowienia LOCK IN SHARE MODE;
+        IF order_customer IS NULL THEN
+            SIGNAL SQLSTATE '23000' SET MYSQL_ERRNO = 30012, MESSAGE_TEXT = 'Nie znaleziono rekordu';
+        END IF;
+        IF order_customer <> NEW.id_klienta THEN
+            SIGNAL SQLSTATE '23000' SET MYSQL_ERRNO = 30011,
+                MESSAGE_TEXT = 'Recepta i zamówienie należą do różnych klientów';
+        END IF;
     END IF;
 END//
 

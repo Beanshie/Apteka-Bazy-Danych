@@ -144,8 +144,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AdresKlientaUpdate'
-      description: Zastępuje wszystkie edytowalne dane zasobu. Pola nullable pominięte
-        lub ustawione na null są czyszczone.
+      description: Zastępuje dane adresu. Pominięte lub ustawione na null zapisane
+        zachowuje dotychczasową wartość.
     delete:
       parameters:
       - $ref: "#/components/parameters/CsrfHeader"
@@ -214,6 +214,8 @@ components:
         miasto:
           type: string
           maxLength: 50
+        zapisane:
+          type: boolean
       required:
       - id_adresu
       - id_klienta
@@ -222,6 +224,7 @@ components:
       - numer_mieszkania
       - kod_pocztowy
       - miasto
+      - zapisane
     AdresKlientaCreate:
       type: object
       properties:
@@ -246,6 +249,10 @@ components:
         miasto:
           type: string
           maxLength: 50
+        zapisane:
+          type: boolean
+          default: true
+          nullable: true
       required:
       - id_klienta
       - ulica
@@ -276,6 +283,10 @@ components:
         miasto:
           type: string
           maxLength: 50
+        zapisane:
+          type: boolean
+          nullable: true
+          description: Null lub pominięcie zachowuje dotychczasową wartość.
       required:
       - id_klienta
       - ulica

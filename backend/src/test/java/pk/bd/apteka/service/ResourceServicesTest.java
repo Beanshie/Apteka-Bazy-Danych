@@ -146,11 +146,13 @@ class ResourceServicesTest {
         .update(
             contains(
                 "INSERT INTO Produkt"
-                    + " (id_kategorii,id_dostawcy,nazwa_produktu,cena,stan_magazynowy,wymaga_recepty)"),
+                    + " (id_kategorii,id_dostawcy,nazwa_produktu,cena,stan_magazynowy,wymaga_recepty,"
+                    + "zdjecia_url,skladniki_aktywne,dawkowanie,opis,aktywny)"),
             argThat(
                 (org.springframework.jdbc.core.namedparam.SqlParameterSource params) ->
                     params.getValue("stan_magazynowy").equals(0)
-                        && params.getValue("wymaga_recepty").equals(false)),
+                        && params.getValue("wymaga_recepty").equals(false)
+                        && params.getValue("aktywny").equals(true)),
             any(org.springframework.jdbc.support.KeyHolder.class),
             any(String[].class));
   }

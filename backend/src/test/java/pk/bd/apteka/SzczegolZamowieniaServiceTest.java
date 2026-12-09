@@ -41,7 +41,7 @@ class SzczegolZamowieniaServiceTest {
   @Autowired PlatformTransactionManager transactions;
 
   private Zamowienie newOrder() {
-    var order = orders.create(new ZamowienieCreate(1, 1), ADMIN);
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1), ADMIN);
     items.create(new SzczegolZamowieniaCreate(4), order.getIdZamowienia(), ADMIN);
     return orders.get(order.getIdZamowienia(), ADMIN);
   }
@@ -110,7 +110,7 @@ class SzczegolZamowieniaServiceTest {
   @Test
   void deletingCancelledItemsReducesTotalsWithoutChangingStock() {
     int firstStock = stock(4), secondStock = stock(2);
-    var order = orders.create(new ZamowienieCreate(1, 1)
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1)
         .statusZamowienia(ZamowienieCreate.StatusZamowieniaEnum.ANULOWANE), ADMIN);
     items.create(new SzczegolZamowieniaCreate(4).ilosc(2), order.getIdZamowienia(), ADMIN);
     int id = order.getIdZamowienia();
@@ -178,7 +178,7 @@ class SzczegolZamowieniaServiceTest {
   @Test
   void concurrentDeletesRestoreStockExactlyOnce() throws Exception {
     int initialStock = stock(4);
-    var order = orders.create(new ZamowienieCreate(1, 1), ADMIN);
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1), ADMIN);
     items.create(new SzczegolZamowieniaCreate(4).ilosc(3), order.getIdZamowienia(), ADMIN);
     int id = order.getIdZamowienia(), line = items.list(order.getIdZamowienia(), ADMIN).getFirst().getIdSzczegolu();
     try {
@@ -429,7 +429,7 @@ class SzczegolZamowieniaServiceTest {
 
   @Test
   void fulfilledPrescriptionAllowsReductionButRejectsIncreasesAndReplacement() {
-    var prescription = prescriptions.create(new ReceptaCreate(1, "delta-rx", "80011501234"), ADMIN);
+    var prescription = prescriptions.create(new ReceptaCreate(1, "0116", "80011501234"), ADMIN);
     int prescriptionId = prescription.getIdRecepty();
     var order = newOrder();
     int id = order.getIdZamowienia();
@@ -475,7 +475,7 @@ class SzczegolZamowieniaServiceTest {
   @Test
   void itemMutationsWaitForPrescriptionStatusChangeAndRejectTheCommittedInvalidStatus() throws Exception {
     for (boolean updating : new boolean[] {false, true}) {
-      var prescription = prescriptions.create(new ReceptaCreate(1, "locked-rx", "80011501234"), ADMIN);
+      var prescription = prescriptions.create(new ReceptaCreate(1, "0117", "80011501234"), ADMIN);
       var order = newOrder();
       int id = order.getIdZamowienia(), prescriptionId = prescription.getIdRecepty();
       Integer line = updating
@@ -528,7 +528,7 @@ class SzczegolZamowieniaServiceTest {
 
   @Test
   void optionalPrescriptionCanBeClearedWithoutChangingPriceOrStock() {
-    var prescription = prescriptions.create(new ReceptaCreate(1, "clear-rx", "80011501234"), ADMIN);
+    var prescription = prescriptions.create(new ReceptaCreate(1, "0118", "80011501234"), ADMIN);
     var order = newOrder();
     int id = order.getIdZamowienia();
     int line = items.list(order.getIdZamowienia(), ADMIN).getFirst().getIdSzczegolu();

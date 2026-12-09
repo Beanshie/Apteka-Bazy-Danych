@@ -2,21 +2,33 @@
 
 ## Fresh MariaDB database
 
-Flyway initializes an empty database using `V01__init.sql` (schema from
-`newdb2.sql`) and `V02__testData.sql` (seed data from `NewDb.sql`). The schema
-uses InnoDB and `utf8mb4_unicode_ci` and contains 10 application tables.
-
-These migrations replace the original V01/V02 definitions. Start with an empty
-database, including no existing `flyway_schema_history`; they are not an upgrade
-path for a database that already applied the old migrations. Do not repair the
-old migration checksums to reuse that database. Configure the datasource for
-the fresh database, then start the application to run Flyway automatically.
+Flyway initializes the ten InnoDB tables using `V01__init.sql`, then applies
+`V02__testData.sql` followed by V03 and V04. This release requires an
+empty MariaDB database with no existing `flyway_schema_history`. Configure the
+datasource for that database and start the application to run Flyway.
 
 The Docker Compose MariaDB service persists its database in the `mariadb_data`
 volume. Restarting its container does not create an empty database.
 
 Backend services and controllers implement the new schema (for example,
 `Lek` is now `Produkt`).
+
+### V04 SQL script
+
+Flyway applies [`V04__pozostale_triggery.sql`](src/main/resources/db/migration/V04__pozostale_triggery.sql)
+after V03. It defines seven reporting views covering customer rankings, category
+sales, above-average product prices, prescription orders, unordered products,
+the product catalog, and order summaries. The order summary view
+`v_podsumowanie_zamowien` includes pickup orders without addresses and reports
+`adres_dostawy` as null for those orders.
+
+V04 defines an order-total reporting function and procedures that place an
+order, archive old orders, and reset live tables. `sp_zloz_zamowienie` creates
+a courier order, one item, and a pending payment in a single transaction.
+V03 validates the prescription, sets the price snapshot, and applies the stock
+and total updates. `sp_archiwizuj_zamowienia` copies order headers and items
+before deleting the live headers, which restores active reservations and
+cascades to their live items and payments.
 
 ## OpenAPI contracts
 
@@ -40,12 +52,27 @@ The version 2.0.0 contracts use `/api/v1`, database field names, `/produkty`
 instead of `/leki`, and `/zamowienia/{id_zamowienia}/pozycje` for order items.
 Each collection supports GET/POST; each individual resource supports GET/PUT/DELETE.
 PUT replaces all writable fields. Required fields must be supplied; nullable
-fields are cleared when omitted or null. A null or omitted password retains its hash.
+fields are cleared when omitted or null. Omitting `zapisane`, product `aktywny`,
+`data_wystawienia`, or a password on PUT preserves the stored value, as does
+passing null for those fields.
 Order requests and responses contain header fields only. POST creates an empty
 order with total zero; add and fetch items through the nested item endpoints.
 Each request is a separate transaction, so a failed item request leaves its order
 intact. PUT changes header fields while preserving item IDs and price snapshots. Payments
 and customer addresses have separate resources. Passwords are write-only.
+
+An order defaults to `KURIER` and requires an address belonging to the customer.
+`PACZKOMAT` requires a nonblank `punkt_odbioru`. `ODBIOR_OSOBISTY` can omit
+both fields. Any supplied address must belong to the customer. Address
+`zapisane` and product `aktywny` default to true and can be set independently
+of listing and deletion. Products also expose `zdjecia_url`,
+`skladniki_aktywne`, `dawkowanie`, and `opis`.
+
+Prescription codes are four-digit strings such as `"0123"`. Prescriptions can
+link to a same-client order through `id_zamowienia`, separately from the
+prescription used to validate an order item. `data_wystawienia` is a calendar
+date that defaults to the current database date on create. Staff manage
+`powod_odrzucenia`.
 
 These are breaking contract changes. Frontend clients need adaptation to the new API.
 
@@ -75,17 +102,21 @@ active orders and calculates totals using catalog price snapshots. Cancellation
 releases stock while retaining items and totals; reactivation reserves it again.
 Header status changes through either the service or direct SQL follow these rules.
 Only transitions across ANULOWANE affect reservations. Deletion uses a single
-header DELETE: the order BEFORE DELETE trigger restores active-order stock, and
-foreign-key cascades remove items and payments. Cancelled orders release no stock.
+header DELETE. The order BEFORE DELETE trigger restores active-order stock.
+Foreign keys remove items and payments and clear linked prescriptions' order IDs.
+Cancelled orders release no stock.
 Stock-restoration overflow rolls back the entire deletion.
 Prescription-required items accept customer-owned NOWA or ZWERYFIKOWANA
 prescriptions. Reactivation revalidates these rules; ordinary header edits and
 cancellation can retain fulfilled or rejected prescriptions. Changing the customer
-checks ownership of attached prescriptions. Payment and order statuses stay independent.
+checks ownership of linked and item-level prescriptions. Entering `ANULOWANE`
+updates the related payment atomically with the stock adjustment. `OCZEKUJACA`
+becomes `ANULOWANA`, and `OPLACONA` becomes `ZWROCONA`. Repeat cancellations
+and reactivation leave the payment as recorded.
 Triggers lock referenced rows rather than the entire product catalog. Header and
 item operations can acquire row locks in different orders; deadlocks are surfaced
 through existing database error handling, without automatic retries.
-Payment-provider integration is not included.
+These payment transitions record the status in MariaDB.
 
 Run `./mvnw test` for service/controller tests. MariaDB integration tests run in an
 isolated Testcontainers database using Flyway; they are skipped if Docker is unavailable.
@@ -98,8 +129,8 @@ service. Validation operates directly on DTOs; maps are used only for SQL parame
 
 ## Authentication sessions
 
-The backend provides cookie-based login for `KLIENT` (email) and `PRACOWNIK`
-(employee login). Resource endpoints enforce role and client ownership checks.
+The backend provides cookie-based email login for `KLIENT` and `PRACOWNIK`.
+Resource endpoints enforce role and client ownership checks.
 Staff roles are `FARMACEUTA`, `KIEROWNIK`, and `ADMIN`; customers have a null role
 in API responses and receive the internal `KLIENT` authority. Inactive employees
 cannot sign in. Client registration through `POST /api/v1/klienci` remains public,
@@ -119,8 +150,8 @@ All authentication routes are under `/api/v1`:
    and establishes an anonymous session if needed. Retain its session cookie.
 2. `POST /auth/login` with that token in `X-CSRF-TOKEN` and JSON such as
    `{ "typ_konta": "KLIENT", "identyfikator": "you@example.com", "haslo": "your-password" }`.
-   Use `PRACOWNIK` and the employee login for staff. Passwords are checked against
-   existing BCrypt hashes; login accepts at most 72 UTF-8 bytes. Successful login
+   Use `PRACOWNIK` and the employee email for staff. Passwords are checked against
+   existing BCrypt hashes and may use up to 72 UTF-8 bytes. Successful login
    rotates the session ID and returns `id`, `typ_konta`, `identyfikator`, `imie`,
    `nazwisko`, and `rola`, without credentials. Fetch a new CSRF token after login.
 3. `GET /auth/me` returns current account data. A missing or expired authenticated
@@ -198,8 +229,8 @@ Client collections are always scoped to the logged-in client, even without a fil
 `GET /klienci` returns only that profile. Supplying another client ID as an owner
 filter or writable owner field returns 403. Individual foreign records return 404.
 Clients can create `NOWE` orders and edit/delete orders and items only while `NOWE`.
-Cancellation changes `NOWE` to `ANULOWANE` without changing the order's client or
-address; clients cannot reactivate it or advance payment/fulfillment statuses.
+Cancellation changes `NOWE` to `ANULOWANE` and preserves the order's client,
+address, delivery method, and pickup point. Staff manage payment and fulfillment.
 Clients submit prescriptions as `NOWA` and edit/delete them only while `NOWA`;
 staff control verification. Existing foreign-key constraints may prevent deletion.
 
@@ -207,19 +238,14 @@ Ownership predicates protect reads and writes. Client order/item writes lock the
 specific parent order, and prescription changes lock the prescription, inside the
 mutation transaction before checking ownership/status. This prevents a concurrent
 staff change from bypassing the rules. Staff retain the existing trigger lock flow;
-deadlocks remain possible and are surfaced without automatic retries. Triggers
-continue to own price snapshots, stock and order totals. Payment status changes
-on cancellation and actual payment-provider refunds are not implemented.
+deadlocks remain possible and are surfaced without automatic retries.
 
 Swagger UI and OpenAPI JSON remain public; other unlisted application routes are denied.
 The OpenAPI contracts document cookie authentication and required CSRF headers.
 The generated controller interfaces omit explicit header arguments because the
 security filter validates those headers.
 
-Before enabling RBAC on an existing deployment, create a known-password active
-`ADMIN` using the previous version's employee API in a trusted local environment.
-Supply `login`, `haslo`, `imie`, `nazwisko`, `rola: ADMIN`, and `aktywny: true`.
-Confirm its credentials before deploying the secured version. A fresh installation
-must provision an active admin through trusted local setup, using a BCrypt hash;
-there is no public bootstrap endpoint. Seed passwords are unchanged, and RBAC
-requires no schema migration.
+Provision an active `ADMIN` during trusted local database setup with an
+`email` and a BCrypt password hash. Once signed in, administrators can create
+another employee through the API using `email`, `haslo`, `imie`, `nazwisko`,
+`rola`, and `aktywny`.

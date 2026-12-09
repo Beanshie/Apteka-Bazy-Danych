@@ -2,7 +2,6 @@ package pk.bd.apteka.service;
 
 import java.util.*;
 
-import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -32,7 +31,8 @@ public class ReceptaService {
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
         try {
             return jdbc.queryForObject(
-                    "SELECT id_recepty,id_klienta,kod_recepty,pesel_pacjenta,status_recepty FROM Recepta"
+                    "SELECT id_recepty,id_klienta,kod_recepty,pesel_pacjenta,status_recepty,"
+                            + "powod_odrzucenia,data_wystawienia,id_zamowienia FROM Recepta"
                             + " WHERE id_recepty=:id" + ResourceAccess.scope(actor, "id_klienta"),
                     ResourceAccess.parameters(actor).addValue("id", id),
                     new BeanPropertyRowMapper<>(Recepta.class));
@@ -45,7 +45,8 @@ public class ReceptaService {
         idKlienta = actor.ownerFilter(idKlienta);
         StringBuilder sql =
                 new StringBuilder(
-                        "SELECT id_recepty,id_klienta,kod_recepty,pesel_pacjenta,status_recepty FROM Recepta"
+                        "SELECT id_recepty,id_klienta,kod_recepty,pesel_pacjenta,status_recepty,"
+                                + "powod_odrzucenia,data_wystawienia,id_zamowienia FROM Recepta"
                                 + " WHERE 1=1");
         Map<String, Object> parameters = new LinkedHashMap<>();
         if (idKlienta != null) {
@@ -67,7 +68,11 @@ public class ReceptaService {
     public Recepta create(ReceptaCreate value, SecurityActor actor) {
         if (value == null) throw new IllegalArgumentException("Pole nie może być null: body");
         actor.owner(value.getIdKlienta());
-        if (actor.client()) ResourceAccess.require(value.getStatusRecepty() == null || value.getStatusRecepty() == ReceptaCreate.StatusReceptyEnum.NOWA);
+        if (actor.client()) {
+            ResourceAccess.require(value.getStatusRecepty() == null || value.getStatusRecepty() == ReceptaCreate.StatusReceptyEnum.NOWA);
+            ResourceAccess.require(value.getPowodOdrzucenia() == null);
+            if (value.getIdZamowienia() != null) access.order(actor, value.getIdZamowienia(), true);
+        }
         Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("id_klienta", value.getIdKlienta());
         parameters.put("kod_recepty", value.getKodRecepty());
@@ -75,16 +80,21 @@ public class ReceptaService {
         parameters.put(
                 "status_recepty",
                 value.getStatusRecepty() == null ? "NOWA" : value.getStatusRecepty().getValue());
+        parameters.put("powod_odrzucenia", value.getPowodOdrzucenia());
+        parameters.put("data_wystawienia", value.getDataWystawienia());
+        parameters.put("id_zamowienia", value.getIdZamowienia());
         var key = new GeneratedKeyHolder();
         try {
             jdbc.update(
-                    "INSERT INTO Recepta (id_klienta,kod_recepty,pesel_pacjenta,status_recepty) VALUES"
-                            + " (:id_klienta,:kod_recepty,:pesel_pacjenta,:status_recepty)",
+                    "INSERT INTO Recepta (id_klienta,kod_recepty,pesel_pacjenta,status_recepty,"
+                            + "powod_odrzucenia,data_wystawienia,id_zamowienia) VALUES"
+                            + " (:id_klienta,:kod_recepty,:pesel_pacjenta,:status_recepty,"
+                            + ":powod_odrzucenia,COALESCE(:data_wystawienia,DEFAULT(data_wystawienia)),:id_zamowienia)",
                     new MapSqlParameterSource(parameters),
                     key,
                     new String[]{"id_recepty"});
         } catch (DataIntegrityViolationException e) {
-            throw new IllegalArgumentException("Błąd integralności danych", e);
+            throw OrderItemConstraintErrors.translateCreate(e);
         }
         int id = Objects.requireNonNull(key.getKey()).intValue();
         return get(id, actor);
@@ -95,8 +105,14 @@ public class ReceptaService {
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
         if (value == null) throw new IllegalArgumentException("Pole nie może być null: body");
         actor.owner(value.getIdKlienta());
+        if (actor.client() && value.getIdZamowienia() != null) {
+            access.order(actor, value.getIdZamowienia(), true);
+        }
         access.editablePrescription(actor, id);
-        if (actor.client()) ResourceAccess.require(value.getStatusRecepty() == ReceptaUpdate.StatusReceptyEnum.NOWA);
+        if (actor.client()) {
+            ResourceAccess.require(value.getStatusRecepty() == ReceptaUpdate.StatusReceptyEnum.NOWA);
+            ResourceAccess.require(value.getPowodOdrzucenia() == null);
+        }
         Map<String, Object> parameters = new LinkedHashMap<>();
         parameters.put("id_klienta", value.getIdKlienta());
         parameters.put("kod_recepty", value.getKodRecepty());
@@ -104,12 +120,23 @@ public class ReceptaService {
         parameters.put(
                 "status_recepty",
                 value.getStatusRecepty() == null ? null : value.getStatusRecepty().getValue());
+        parameters.put("powod_odrzucenia", value.getPowodOdrzucenia());
+        parameters.put("data_wystawienia", value.getDataWystawienia());
+        parameters.put("id_zamowienia", value.getIdZamowienia());
+        parameters.put("klient", actor.client());
         parameters.put("_id", id);
-        int rows = jdbc.update(
-                "UPDATE Recepta SET"
-                        + " kod_recepty=:kod_recepty,pesel_pacjenta=:pesel_pacjenta,status_recepty=:status_recepty"
-                        + " WHERE id_recepty=:_id AND id_klienta=:id_klienta",
-                new MapSqlParameterSource(parameters));
+        int rows;
+        try {
+            rows = jdbc.update(
+                    "UPDATE Recepta SET"
+                            + " kod_recepty=:kod_recepty,pesel_pacjenta=:pesel_pacjenta,status_recepty=:status_recepty,"
+                            + "powod_odrzucenia=IF(:klient,powod_odrzucenia,:powod_odrzucenia),"
+                            + "data_wystawienia=COALESCE(:data_wystawienia,data_wystawienia),id_zamowienia=:id_zamowienia"
+                            + " WHERE id_recepty=:_id AND id_klienta=:id_klienta",
+                    new MapSqlParameterSource(parameters));
+        } catch (DataIntegrityViolationException error) {
+            throw OrderItemConstraintErrors.translate(error);
+        }
         if (rows == 0) throw new NoSuchElementException("Nie znaleziono rekordu");
         return get(id, actor);
     }
@@ -118,6 +145,7 @@ public class ReceptaService {
     public void delete(Integer id, SecurityActor actor) {
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
         access.editablePrescription(actor, id);
-        jdbc.update("DELETE FROM Recepta WHERE id_recepty=:id" + ResourceAccess.scope(actor, "id_klienta"), ResourceAccess.parameters(actor).addValue("id", id));
+        jdbc.update("DELETE FROM Recepta WHERE id_recepty=:id" + ResourceAccess.scope(actor, "id_klienta"),
+                ResourceAccess.parameters(actor).addValue("id", id));
     }
 }

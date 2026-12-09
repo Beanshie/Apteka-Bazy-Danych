@@ -62,7 +62,7 @@ class AuthSessionTest {
     browser = HttpClient.newBuilder().cookieHandler(cookies).version(HttpClient.Version.HTTP_1_1).build();
     String suffix = UUID.randomUUID().toString();
     customer = customers.create(new KlientCreate("Session", "Customer", suffix + "@example.com", "secret"));
-    employee = employees.create(new PracownikCreate().login("s-" + suffix).haslo("secret")
+    employee = employees.create(new PracownikCreate().email("staff-auth-session-" + suffix + "@example.com").haslo("secret")
         .imie("Session").nazwisko("Employee"));
   }
 
@@ -150,19 +150,21 @@ class AuthSessionTest {
   void employeesCanLoginWithEveryRoleAndMeReloadsAccountDetails() throws Exception {
     for (String role : new String[] {"FARMACEUTA", "KIEROWNIK", "ADMIN"}) {
       jdbc.update("UPDATE Pracownik SET rola=? WHERE id_pracownika=?", role, employee.getIdPracownika());
-      var response = login("PRACOWNIK", employee.getLogin(), "secret");
+      var response = login("PRACOWNIK", employee.getEmail(), "secret");
       assertEquals(200, response.statusCode());
       assertEquals(role, json.readTree(response.body()).get("rola").asString());
       assertEquals("PRACOWNIK", json.readTree(response.body()).get("typ_konta").asString());
       noSecrets(response);
     }
-    jdbc.update("UPDATE Pracownik SET imie='Updated',rola='FARMACEUTA' WHERE id_pracownika=?",
-        employee.getIdPracownika());
+    String newEmail = "updated-" + employee.getEmail();
+    jdbc.update("UPDATE Pracownik SET imie='Updated',rola='FARMACEUTA',email=? WHERE id_pracownika=?",
+        newEmail, employee.getIdPracownika());
     var response = send("GET", "/auth/me", null, null);
     assertEquals(200, response.statusCode());
     JsonNode value = json.readTree(response.body());
     assertEquals("Updated", value.get("imie").asString());
     assertEquals("FARMACEUTA", value.get("rola").asString());
+    assertEquals(newEmail, value.get("identyfikator").asString());
   }
 
   @Test
@@ -172,17 +174,15 @@ class AuthSessionTest {
     for (String[] values : new String[][] {
         {"KLIENT", "missing@example.com", "secret"},
         {"PRACOWNIK", customer.getEmail(), "secret"},
-        {"KLIENT", employee.getLogin(), "secret"},
-        {"PRACOWNIK", employee.getLogin(), "wrong"},
-        {"PRACOWNIK", "missing", "secret"},
-        {"KLIENT", "' OR '1'='1", "secret"},
-        {"PRACOWNIK", "' OR '1'='1", "secret"}}) {
+        {"KLIENT", employee.getEmail(), "secret"},
+        {"PRACOWNIK", employee.getEmail(), "wrong"},
+        {"PRACOWNIK", "missing@example.com", "secret"}}) {
       var rejected = login(values[0], values[1], values[2]);
       assertEquals(401, rejected.statusCode());
       assertEquals(wrong.body(), rejected.body());
     }
     jdbc.update("UPDATE Pracownik SET aktywny=FALSE WHERE id_pracownika=?", employee.getIdPracownika());
-    var inactive = login("PRACOWNIK", employee.getLogin(), "secret");
+    var inactive = login("PRACOWNIK", employee.getEmail(), "secret");
     assertEquals(401, inactive.statusCode());
     assertEquals(wrong.body(), inactive.body());
     assertEquals(401, send("GET", "/auth/me", null, null).statusCode());
@@ -208,7 +208,10 @@ class AuthSessionTest {
     for (String body : new String[] {"{", "null", "{}",
         loginBody("UNKNOWN", "somebody", "secret"),
         loginBody("KLIENT", " ", "secret"),
-        loginBody("PRACOWNIK", "a".repeat(51), "secret"),
+        loginBody("PRACOWNIK", "missing-email-domain", "secret"),
+        loginBody("PRACOWNIK", "a".repeat(60) + "@" + "b".repeat(31) + ".example.com", "secret"),
+        loginBody("KLIENT", "' OR '1'='1", "secret"),
+        loginBody("PRACOWNIK", "' OR '1'='1", "secret"),
         loginBody("KLIENT", customer.getEmail(), ""),
         loginBody("KLIENT", customer.getEmail(), "ą".repeat(37))}) {
       assertEquals(400, send("POST", "/auth/login", body, token()).statusCode(), body);
@@ -220,12 +223,12 @@ class AuthSessionTest {
     assertEquals(200, login("KLIENT", customer.getEmail(), "secret").statusCode());
     customers.delete(customer.getIdKlienta(), ADMIN);
     assertEquals(401, send("GET", "/auth/me", null, null).statusCode());
-    assertEquals(200, login("PRACOWNIK", employee.getLogin(), "secret").statusCode());
+    assertEquals(200, login("PRACOWNIK", employee.getEmail(), "secret").statusCode());
     jdbc.update("UPDATE Pracownik SET aktywny=FALSE WHERE id_pracownika=?", employee.getIdPracownika());
     assertEquals(401, send("GET", "/auth/me", null, null).statusCode());
     jdbc.update("UPDATE Pracownik SET aktywny=TRUE WHERE id_pracownika=?", employee.getIdPracownika());
     assertEquals(401, send("GET", "/auth/me", null, null).statusCode());
-    assertEquals(200, login("PRACOWNIK", employee.getLogin(), "secret").statusCode());
+    assertEquals(200, login("PRACOWNIK", employee.getEmail(), "secret").statusCode());
     employees.delete(employee.getIdPracownika());
     assertEquals(401, send("GET", "/auth/me", null, null).statusCode());
   }
@@ -284,7 +287,7 @@ class AuthSessionTest {
   void failedLoginPreservesTheExistingAuthenticatedSession() throws Exception {
     assertEquals(200, login("KLIENT", customer.getEmail(), "secret").statusCode());
     String id = sessionId();
-    assertEquals(401, login("PRACOWNIK", employee.getLogin(), "wrong").statusCode());
+    assertEquals(401, login("PRACOWNIK", employee.getEmail(), "wrong").statusCode());
     assertEquals(id, sessionId());
     var response = send("GET", "/auth/me", null, null);
     assertEquals(200, response.statusCode());

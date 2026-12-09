@@ -58,7 +58,7 @@ class RbacRoutesTest {
             {"imie":"Test","nazwisko":"Client","email":"client@example.com","haslo":"secret"}
             """),
         new Route("/pracownicy", "ADMIN", "ADMIN", """
-            {"login":"test","haslo":"secret","imie":"Test","nazwisko":"Staff","rola":"FARMACEUTA","aktywny":true}
+            {"email":"test@example.com","haslo":"secret","imie":"Test","nazwisko":"Staff","rola":"FARMACEUTA","aktywny":true}
             """),
         new Route("/adresy", AUTHENTICATED, AUTHENTICATED, """
             {"id_klienta":1,"ulica":"Test","numer_domu":"1","kod_pocztowy":"00-001","miasto":"Test"}
@@ -98,9 +98,9 @@ class RbacRoutesTest {
 
   private void login(HttpClient browser, String role) throws Exception {
     user = new AuthUser().id(1).typKonta(role.equals("KLIENT") ? TypKonta.KLIENT : TypKonta.PRACOWNIK)
-        .identyfikator("test").imie("Test").nazwisko("User").rola(role.equals("KLIENT") ? null : role);
+        .identyfikator("test@example.com").imie("Test").nazwisko("User").rola(role.equals("KLIENT") ? null : role);
     var response = send(browser, "POST", "/auth/login", "{\"typ_konta\":\"" + user.getTypKonta()
-        + "\",\"identyfikator\":\"test\",\"haslo\":\"secret\"}", token(browser));
+        + "\",\"identyfikator\":\"test@example.com\",\"haslo\":\"secret\"}", token(browser));
     assertEquals(200, response.statusCode());
   }
 

@@ -42,7 +42,7 @@ class ZamowienieServiceTest {
   @Autowired PlatformTransactionManager transactions;
 
   private Zamowienie orderWithItems(SzczegolZamowieniaCreate... values) {
-    var order = orders.create(new ZamowienieCreate(1, 1), ADMIN);
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1), ADMIN);
     try {
       for (var value : values) items.create(value, order.getIdZamowienia(), ADMIN);
       return orders.get(order.getIdZamowienia(), ADMIN);
@@ -94,7 +94,7 @@ class ZamowienieServiceTest {
   @Test
   void emptyCreationDefaultsAndListFiltersReturnHeaders() {
     int initial = stock(1);
-    var order = orders.create(new ZamowienieCreate(1, 1).statusZamowienia(null), ADMIN);
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1).statusZamowienia(null), ADMIN);
     int id = order.getIdZamowienia();
     try {
       assertEquals(Zamowienie.StatusZamowieniaEnum.NOWE, order.getStatusZamowienia());
@@ -144,7 +144,7 @@ class ZamowienieServiceTest {
   @Test
   void cancellationReactivationAndRepeatedStatusesPreserveItemsAndTotals() {
     int first = stock(1), second = stock(2);
-    var order = orders.create(new ZamowienieCreate(1, 1)
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1)
         .statusZamowienia(ZamowienieCreate.StatusZamowieniaEnum.ANULOWANE), ADMIN);
     int id = order.getIdZamowienia();
     try {
@@ -175,7 +175,7 @@ class ZamowienieServiceTest {
 
   @Test
   void failedItemRequestLeavesItsEmptyOrderIntact() {
-    var order = orders.create(new ZamowienieCreate(1, 1), ADMIN);
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1), ADMIN);
     int id = order.getIdZamowienia();
     try {
       assertRejected(IllegalArgumentException.class,
@@ -200,7 +200,7 @@ class ZamowienieServiceTest {
         assertRejected(IllegalArgumentException.class, () -> orders.update(invalid, updateRequest(), ADMIN));
         assertRejected(IllegalArgumentException.class, () -> orders.delete(invalid, ADMIN));
         assertRejected(IllegalArgumentException.class,
-            () -> orders.create(new ZamowienieCreate(1, invalid), ADMIN));
+            () -> orders.create(new ZamowienieCreate(1).idAdresu(invalid), ADMIN));
         assertRejected(IllegalArgumentException.class,
             () -> orders.update(id, updateRequest().idAdresu(invalid), ADMIN));
         assertRejected(IllegalArgumentException.class,
@@ -208,14 +208,14 @@ class ZamowienieServiceTest {
       }
       assertRejected(NoSuchElementException.class, () -> orders.update(Integer.MAX_VALUE, updateRequest(), ADMIN));
       assertRejected(IllegalArgumentException.class,
-          () -> orders.create(new ZamowienieCreate(Integer.MAX_VALUE, 1), ADMIN));
+          () -> orders.create(new ZamowienieCreate(Integer.MAX_VALUE).idAdresu(1), ADMIN));
       assertRejected(DataIntegrityViolationException.class,
           () -> orders.update(id, updateRequest().idKlienta(Integer.MAX_VALUE), ADMIN));
       assertRejected(NoSuchElementException.class,
-          () -> orders.create(new ZamowienieCreate(1, Integer.MAX_VALUE), ADMIN));
+          () -> orders.create(new ZamowienieCreate(1).idAdresu(Integer.MAX_VALUE), ADMIN));
       assertRejected(NoSuchElementException.class,
           () -> orders.update(id, updateRequest().idAdresu(Integer.MAX_VALUE), ADMIN));
-      assertRejected(IllegalArgumentException.class, () -> orders.create(new ZamowienieCreate(1, 2), ADMIN));
+      assertRejected(IllegalArgumentException.class, () -> orders.create(new ZamowienieCreate(1).idAdresu(2), ADMIN));
       assertRejected(IllegalArgumentException.class, () -> orders.update(id, updateRequest().idAdresu(2), ADMIN));
       assertRejected(DataIntegrityViolationException.class,
           () -> orders.update(id, updateRequest().statusZamowienia(null), ADMIN));
@@ -227,7 +227,7 @@ class ZamowienieServiceTest {
   @Test
   void invalidPrescriptionStatusAllowsHeaderEditsAndCancellationButBlocksReactivation() {
     for (String status : List.of("ZREALIZOWANA", "ODRZUCONA")) {
-      var prescription = prescriptions.create(new ReceptaCreate(1, "header-rx", "80011501234"), ADMIN);
+      var prescription = prescriptions.create(new ReceptaCreate(1, "0114", "80011501234"), ADMIN);
       int rx = prescription.getIdRecepty();
       int id = orderWithItems(new SzczegolZamowieniaCreate(3).idRecepty(rx)).getIdZamowienia();
       try {
@@ -274,7 +274,7 @@ class ZamowienieServiceTest {
 
   @Test
   void reactivationWaitsForPrescriptionStatusChangeAndRejectsTheCommittedStatus() throws Exception {
-    var prescription = prescriptions.create(new ReceptaCreate(1, "resume-rx", "80011501234"), ADMIN);
+    var prescription = prescriptions.create(new ReceptaCreate(1, "0115", "80011501234"), ADMIN);
     int rx = prescription.getIdRecepty();
     int id = orderWithItems(new SzczegolZamowieniaCreate(3).idRecepty(rx)).getIdZamowienia();
     var release = new CountDownLatch(1);
@@ -458,7 +458,7 @@ class ZamowienieServiceTest {
             var started = new CountDownLatch(1);
             var mutation = executor.submit(() -> {
               started.countDown();
-              var request = new ZamowienieCreate(1, 5);
+              var request = new ZamowienieCreate(1).idAdresu(5);
               return updating ? orders.update(id, new ZamowienieUpdate().idKlienta(request.getIdKlienta()).idAdresu(request.getIdAdresu())
                   .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.NOWE), ADMIN) : orders.create(request, ADMIN);
             });

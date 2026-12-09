@@ -26,15 +26,17 @@ public final class ResourceAccess {
     if (!allowed) throw new AccessDeniedException("Brak uprawnień");
   }
 
-  public record Order(String status, int address) {}
+  public record Order(String status, Integer address, String deliveryMethod, String pickupPoint) {}
 
   public Order order(SecurityActor actor, Integer id, boolean lock) {
     try {
       return jdbc.queryForObject(
-          "SELECT status_zamowienia,id_adresu FROM Zamowienie WHERE id_zamowienia=:id"
+          "SELECT status_zamowienia,id_adresu,sposob_dostawy,punkt_odbioru"
+              + " FROM Zamowienie WHERE id_zamowienia=:id"
               + scope(actor, "id_klienta") + (lock ? " FOR UPDATE" : ""),
           parameters(actor).addValue("id", id),
-          (row, index) -> new Order(row.getString(1), row.getInt(2)));
+          (row, index) -> new Order(row.getString(1), row.getObject(2, Integer.class),
+              row.getString(3), row.getString(4)));
     } catch (EmptyResultDataAccessException error) {
       throw new NoSuchElementException("Nie znaleziono rekordu");
     }
