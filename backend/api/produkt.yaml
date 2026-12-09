@@ -154,8 +154,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProduktUpdate'
-      description: Zastępuje wszystkie edytowalne dane zasobu. Pola nullable pominięte
-        lub ustawione na null są czyszczone.
+      description: Zastępuje dane produktu. Pominięte lub ustawione na null aktywny
+        zachowuje dotychczasową wartość. Pominięte lub puste pola nullable są czyszczone.
     delete:
       parameters:
       - $ref: "#/components/parameters/CsrfHeader"
@@ -232,6 +232,22 @@ components:
           type: boolean
           example: true
           default: false
+        zdjecia_url:
+          type: string
+          maxLength: 500
+          nullable: true
+        skladniki_aktywne:
+          type: string
+          nullable: true
+        dawkowanie:
+          type: string
+          maxLength: 255
+          nullable: true
+        opis:
+          type: string
+          nullable: true
+        aktywny:
+          type: boolean
       required:
       - id_produktu
       - id_kategorii
@@ -240,6 +256,7 @@ components:
       - cena
       - stan_magazynowy
       - wymaga_recepty
+      - aktywny
     ProduktCreate:
       type: object
       properties:
@@ -272,6 +289,24 @@ components:
           type: boolean
           example: true
           default: false
+        zdjecia_url:
+          type: string
+          maxLength: 500
+          nullable: true
+        skladniki_aktywne:
+          type: string
+          nullable: true
+        dawkowanie:
+          type: string
+          maxLength: 255
+          nullable: true
+        opis:
+          type: string
+          nullable: true
+        aktywny:
+          type: boolean
+          default: true
+          nullable: true
       required:
       - id_kategorii
       - id_dostawcy
@@ -307,6 +342,24 @@ components:
         wymaga_recepty:
           type: boolean
           example: true
+        zdjecia_url:
+          type: string
+          maxLength: 500
+          nullable: true
+        skladniki_aktywne:
+          type: string
+          nullable: true
+        dawkowanie:
+          type: string
+          maxLength: 255
+          nullable: true
+        opis:
+          type: string
+          nullable: true
+        aktywny:
+          type: boolean
+          nullable: true
+          description: Null lub pominięcie zachowuje dotychczasową wartość.
       required:
       - id_kategorii
       - id_dostawcy

@@ -33,7 +33,9 @@ public class ZamowienieService {
     try {
       order =
           jdbc.queryForObject(
-              "SELECT " + "id_zamowienia,id_klienta,id_adresu,data_zamowienia,status_zamowienia,suma_calkowita" + " FROM Zamowienie WHERE id_zamowienia=:id" + ResourceAccess.scope(actor, "id_klienta"),
+              "SELECT id_zamowienia,id_klienta,id_adresu,sposob_dostawy,punkt_odbioru,"
+                  + "data_zamowienia,status_zamowienia,suma_calkowita"
+                  + " FROM Zamowienie WHERE id_zamowienia=:id" + ResourceAccess.scope(actor, "id_klienta"),
               ResourceAccess.parameters(actor).addValue("id", id),
               new BeanPropertyRowMapper<>(Zamowienie.class) {
                 @Override
@@ -57,7 +59,8 @@ public class ZamowienieService {
   public List<Zamowienie> list(Integer idKlienta, String statusZamowienia, SecurityActor actor) {
     idKlienta = actor.ownerFilter(idKlienta);
     StringBuilder sql =
-        new StringBuilder("SELECT " + "id_zamowienia,id_klienta,id_adresu,data_zamowienia,status_zamowienia,suma_calkowita" + " FROM Zamowienie WHERE 1=1");
+        new StringBuilder("SELECT id_zamowienia,id_klienta,id_adresu,sposob_dostawy,punkt_odbioru,"
+            + "data_zamowienia,status_zamowienia,suma_calkowita FROM Zamowienie WHERE 1=1");
     Map<String, Object> parameters = new LinkedHashMap<>();
     if (idKlienta != null) {
       sql.append(" AND id_klienta=:id_klienta");
@@ -93,20 +96,22 @@ public class ZamowienieService {
       ResourceAccess.require(value.getStatusZamowienia() == null
           || value.getStatusZamowienia() == ZamowienieCreate.StatusZamowieniaEnum.NOWE);
     }
-    Integer id1 = value.getIdAdresu();
-    if (id1 == null || id1 < 1) throw new IllegalArgumentException("Niepoprawne ID");
+    Integer address = value.getIdAdresu();
+    if (address != null && address < 1) throw new IllegalArgumentException("Niepoprawne ID");
 
     Map<String, Object> parameters = new LinkedHashMap<>();
     parameters.put("id_klienta", value.getIdKlienta());
-    parameters.put("id_adresu", value.getIdAdresu());
+    parameters.put("id_adresu", address);
+    parameters.put("sposob_dostawy", value.getSposobDostawy() == null ? "KURIER" : value.getSposobDostawy().getValue());
+    parameters.put("punkt_odbioru", value.getPunktOdbioru());
     parameters.put(
         "status_zamowienia",
         value.getStatusZamowienia() == null ? "NOWE" : value.getStatusZamowienia().getValue());
     var key = new GeneratedKeyHolder();
     try {
       jdbc.update(
-          "INSERT INTO Zamowienie (id_klienta,id_adresu,status_zamowienia)"
-              + " VALUES (:id_klienta,:id_adresu,:status_zamowienia)",
+          "INSERT INTO Zamowienie (id_klienta,id_adresu,sposob_dostawy,punkt_odbioru,status_zamowienia)"
+              + " VALUES (:id_klienta,:id_adresu,:sposob_dostawy,:punkt_odbioru,:status_zamowienia)",
           new MapSqlParameterSource(parameters),
           key,
           new String[] {"id_zamowienia"});
@@ -122,29 +127,35 @@ public class ZamowienieService {
     if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
     if (value == null) throw new IllegalArgumentException("Pole nie może być null: body");
     actor.owner(value.getIdKlienta());
+    String deliveryMethod = value.getSposobDostawy() == null ? "KURIER" : value.getSposobDostawy().getValue();
     var previous = access.editableOrder(actor, id);
     if (actor.client()) {
       ResourceAccess.require(value.getStatusZamowienia() == ZamowienieUpdate.StatusZamowieniaEnum.NOWE
           || value.getStatusZamowienia() == ZamowienieUpdate.StatusZamowieniaEnum.ANULOWANE);
       if (value.getStatusZamowienia() == ZamowienieUpdate.StatusZamowieniaEnum.ANULOWANE) {
-        ResourceAccess.require(Objects.equals(value.getIdAdresu(), previous.address()));
+        ResourceAccess.require(Objects.equals(value.getIdAdresu(), previous.address())
+            && deliveryMethod.equals(previous.deliveryMethod())
+            && Objects.equals(value.getPunktOdbioru(), previous.pickupPoint()));
       }
     }
-    Integer id2 = value.getIdKlienta();
-    if (id2 == null || id2 < 1) throw new IllegalArgumentException("Niepoprawne ID");
-    Integer id1 = value.getIdAdresu();
-    if (id1 == null || id1 < 1) throw new IllegalArgumentException("Niepoprawne ID");
+    Integer customer = value.getIdKlienta();
+    if (customer == null || customer < 1) throw new IllegalArgumentException("Niepoprawne ID");
+    Integer address = value.getIdAdresu();
+    if (address != null && address < 1) throw new IllegalArgumentException("Niepoprawne ID");
 
     String status =
         value.getStatusZamowienia() == null ? null : value.getStatusZamowienia().getValue();
     Map<String, Object> parameters = new LinkedHashMap<>();
-    parameters.put("id_klienta", value.getIdKlienta());
-    parameters.put("id_adresu", value.getIdAdresu());
+    parameters.put("id_klienta", customer);
+    parameters.put("id_adresu", address);
+    parameters.put("sposob_dostawy", deliveryMethod);
+    parameters.put("punkt_odbioru", value.getPunktOdbioru());
     parameters.put("status_zamowienia", status);
     parameters.put("_id", id);
     try {
       jdbc.update(
           "UPDATE Zamowienie SET id_klienta=:id_klienta,id_adresu=:id_adresu,"
+              + "sposob_dostawy=:sposob_dostawy,punkt_odbioru=:punkt_odbioru,"
               + "status_zamowienia=:status_zamowienia WHERE id_zamowienia=:_id",
           new MapSqlParameterSource(parameters));
     } catch (DataIntegrityViolationException error) {

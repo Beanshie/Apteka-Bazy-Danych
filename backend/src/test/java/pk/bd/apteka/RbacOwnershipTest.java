@@ -77,14 +77,14 @@ class RbacOwnershipTest {
     a = clients.create(new KlientCreate("Test", "A", "a-" + suffix + "@example.com", "secret"));
     b = clients.create(new KlientCreate("Test", "B", "b-" + suffix + "@example.com", "secret"));
     clientIds.add(a.getIdKlienta()); clientIds.add(b.getIdKlienta());
-    staff = employees.create(new PracownikCreate().login("r-" + suffix).haslo("secret")
+    staff = employees.create(new PracownikCreate().email("r-" + suffix + "@example.com").haslo("secret")
         .imie("Test").nazwisko("Staff").rola(PracownikCreate.RolaEnum.ADMIN));
     addressA = addresses.create(address(a.getIdKlienta()), ADMIN);
     addressB = addresses.create(address(b.getIdKlienta()), ADMIN);
-    orderA = orders.create(new ZamowienieCreate(a.getIdKlienta(), addressA.getIdAdresu()), ADMIN);
-    orderB = orders.create(new ZamowienieCreate(b.getIdKlienta(), addressB.getIdAdresu()), ADMIN);
-    prescriptionA = prescriptions.create(new ReceptaCreate(a.getIdKlienta(), "a123", "12345678901"), ADMIN);
-    prescriptionB = prescriptions.create(new ReceptaCreate(b.getIdKlienta(), "b123", "12345678902"), ADMIN);
+    orderA = orders.create(new ZamowienieCreate(a.getIdKlienta()).idAdresu(addressA.getIdAdresu()), ADMIN);
+    orderB = orders.create(new ZamowienieCreate(b.getIdKlienta()).idAdresu(addressB.getIdAdresu()), ADMIN);
+    prescriptionA = prescriptions.create(new ReceptaCreate(a.getIdKlienta(), "0123", "12345678901"), ADMIN);
+    prescriptionB = prescriptions.create(new ReceptaCreate(b.getIdKlienta(), "0124", "12345678902"), ADMIN);
     paymentA = payments.create(new PlatnoscCreate(orderA.getIdZamowienia(), "KARTA"), ADMIN);
     paymentB = payments.create(new PlatnoscCreate(orderB.getIdZamowienia(), "KARTA"), ADMIN);
     product = jdbc.queryForObject("SELECT MIN(id_produktu) FROM Produkt WHERE wymaga_recepty=FALSE AND stan_magazynowy>=10", Integer.class);
@@ -262,6 +262,67 @@ class RbacOwnershipTest {
   }
 
   @Test
+  void clientCancellationPreservesNullableDeliveryDetailsAndCancelsPendingPayment() throws Exception {
+    login("KLIENT", a.getEmail(), "secret");
+    int customer = a.getIdKlienta();
+    assertEquals(400, send("POST", "/zamowienia", Map.of("id_klienta", customer), csrf).statusCode());
+    assertEquals(400, send("POST", "/zamowienia",
+        Map.of("id_klienta", customer, "sposob_dostawy", "PACZKOMAT", "punkt_odbioru", " \t "), csrf).statusCode());
+    var pickup = send("POST", "/zamowienia",
+        Map.of("id_klienta", customer, "sposob_dostawy", "ODBIOR_OSOBISTY"), csrf);
+    assertEquals(201, pickup.statusCode(), pickup.body());
+    int pickupId = json.readTree(pickup.body()).path("id_zamowienia").asInt();
+    assertNull(orders.get(pickupId, ADMIN).getIdAdresu());
+    var created = send("POST", "/zamowienia",
+        Map.of("id_klienta", customer, "sposob_dostawy", "PACZKOMAT", "punkt_odbioru", "KRK01"), csrf);
+    assertEquals(201, created.statusCode(), created.body());
+    int orderId = json.readTree(created.body()).path("id_zamowienia").asInt();
+    var payment = payments.create(new PlatnoscCreate(orderId, "KARTA"), ADMIN);
+    String path = "/zamowienia/" + orderId;
+    assertEquals(403, send("PUT", path, Map.of("id_klienta", customer, "sposob_dostawy", "PACZKOMAT",
+        "punkt_odbioru", "KRK02", "status_zamowienia", "ANULOWANE"), csrf).statusCode());
+    var cancelled = send("PUT", path, Map.of("id_klienta", customer, "sposob_dostawy", "PACZKOMAT",
+        "punkt_odbioru", "KRK01", "status_zamowienia", "ANULOWANE"), csrf);
+    assertEquals(200, cancelled.statusCode(), cancelled.body());
+    assertEquals("KRK01", json.readTree(cancelled.body()).path("punkt_odbioru").asString());
+    var paymentResponse = send("GET", "/platnosci/" + payment.getIdPlatnosci(), null, null);
+    assertEquals(200, paymentResponse.statusCode());
+    assertEquals("ANULOWANA", json.readTree(paymentResponse.body()).path("status_platnosci").asString());
+  }
+
+  @Test
+  void clientsCanLinkOnlyOwnedOrdersAndCannotWritePrescriptionRejectionReasons() throws Exception {
+    login("KLIENT", a.getEmail(), "secret");
+    var body = new java.util.LinkedHashMap<>(prescriptionBody(a.getIdKlienta(), "NOWA"));
+    body.put("kod_recepty", "12345");
+    assertEquals(400, send("POST", "/recepty", body, csrf).statusCode());
+    assertEquals(400, send("GET", "/recepty?kod_recepty=12345", null, null).statusCode());
+    body.put("kod_recepty", "0007");
+    body.put("id_zamowienia", orderB.getIdZamowienia());
+    assertEquals(404, send("POST", "/recepty", body, csrf).statusCode());
+    body.put("id_zamowienia", orderA.getIdZamowienia());
+    body.put("powod_odrzucenia", "Test");
+    assertEquals(403, send("POST", "/recepty", body, csrf).statusCode());
+    body.remove("powod_odrzucenia");
+    body.put("data_wystawienia", "2026-01-15");
+    var created = send("POST", "/recepty", body, csrf);
+    assertEquals(201, created.statusCode(), created.body());
+    var prescription = json.readTree(created.body());
+    assertEquals("0007", prescription.path("kod_recepty").asString());
+    assertEquals("2026-01-15", prescription.path("data_wystawienia").asString());
+    assertEquals(orderA.getIdZamowienia().intValue(), prescription.path("id_zamowienia").asInt());
+    String path = "/recepty/" + prescription.path("id_recepty").asInt();
+    body.remove("data_wystawienia");
+    body.put("id_zamowienia", orderB.getIdZamowienia());
+    assertEquals(404, send("PUT", path, body, csrf).statusCode());
+    body.remove("id_zamowienia");
+    var updated = send("PUT", path, body, csrf);
+    assertEquals(200, updated.statusCode(), updated.body());
+    assertEquals("2026-01-15", json.readTree(updated.body()).path("data_wystawienia").asString());
+    assertNull(prescriptions.get(prescription.path("id_recepty").asInt(), ADMIN).getIdZamowienia());
+  }
+
+  @Test
   void reviewedPrescriptionsAndNonNewOrdersCannotBeEditedByClients() throws Exception {
     login("KLIENT", a.getEmail(), "secret");
     for (String status : List.of("ZWERYFIKOWANA", "ZREALIZOWANA", "ODRZUCONA")) {
@@ -281,7 +342,7 @@ class RbacOwnershipTest {
 
   @Test
   void onlyAdminsCanResetOtherClientsPasswordsAndRoleChangesTakeEffectImmediately() throws Exception {
-    login("PRACOWNIK", staff.getLogin(), "secret");
+    login("PRACOWNIK", staff.getEmail(), "secret");
     String path = "/klienci/" + a.getIdKlienta();
     for (String role : List.of("FARMACEUTA", "KIEROWNIK")) {
       jdbc.update("UPDATE Pracownik SET rola=? WHERE id_pracownika=?", role, staff.getIdPracownika());
@@ -297,7 +358,7 @@ class RbacOwnershipTest {
     assertEquals(401, send("GET", "/zamowienia", null, null).statusCode());
     jdbc.update("UPDATE Pracownik SET aktywny=TRUE WHERE id_pracownika=?", staff.getIdPracownika());
     assertEquals(401, send("GET", "/zamowienia", null, null).statusCode());
-    login("PRACOWNIK", staff.getLogin(), "secret");
+    login("PRACOWNIK", staff.getEmail(), "secret");
     employees.delete(staff.getIdPracownika());
     assertEquals(401, send("GET", "/dostawcy", null, null).statusCode());
   }

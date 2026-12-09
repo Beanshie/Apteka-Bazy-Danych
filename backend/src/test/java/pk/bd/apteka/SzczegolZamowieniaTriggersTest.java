@@ -13,6 +13,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.*;
 import org.testcontainers.mariadb.MariaDBContainer;
@@ -55,7 +56,7 @@ class SzczegolZamowieniaTriggersTest {
   private int prescription(int customer, String status) {
     return jdbc.queryForObject(
         "INSERT INTO Recepta (id_klienta,kod_recepty,pesel_pacjenta,status_recepty)"
-            + " VALUES (?,'test-rx','80011501234',?) RETURNING id_recepty",
+            + " VALUES (?,'0112','80011501234',?) RETURNING id_recepty",
         Integer.class, customer, status);
   }
 
@@ -109,9 +110,78 @@ class SzczegolZamowieniaTriggersTest {
     assertTotal(1, "47.00");
     // V02 defines available stock; installing V03 must not deduct historical items again.
     assertEquals(150, stock(1));
+    assertEquals(new BigDecimal("12.50"), jdbc.queryForObject(
+        "SELECT cena FROM Produkt WHERE id_produktu=1", BigDecimal.class));
     // A historical fulfilled prescription remains attached to its original item.
     assertEquals(1, jdbc.queryForObject(
         "SELECT id_recepty FROM Szczegol_Zamowienia WHERE id_szczegolu=3", Integer.class));
+  }
+
+  @Test
+  void orderSummaryIncludesPickupOrdersWithoutAddresses() {
+    int order = jdbc.queryForObject(
+        "INSERT INTO Zamowienie (id_klienta,sposob_dostawy)"
+            + " VALUES (1,'ODBIOR_OSOBISTY') RETURNING id_zamowienia", Integer.class);
+    assertNull(jdbc.queryForObject(
+        "SELECT adres_dostawy FROM v_podsumowanie_zamowien WHERE id_zamowienia=?", String.class, order));
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void orderProcedureReservesStockOnceAndRollsBackRejectedOrders() {
+    int initialStock = stock(1);
+    assertRejected(30005, () -> jdbc.update("CALL sp_zloz_zamowienie(1,1,3,1,NULL,'KARTA')"));
+    assertRejected(30001, () -> jdbc.update(
+        "CALL sp_zloz_zamowienie(1,1,1,?,NULL,'KARTA')", initialStock + 1));
+    assertRejected(null, () -> jdbc.update("CALL sp_zloz_zamowienie(1,1,1,2,NULL,NULL)"));
+
+    jdbc.update("CALL sp_zloz_zamowienie(1,1,1,2,NULL,'KARTA')");
+    int order = jdbc.queryForObject(
+        "SELECT MAX(id_zamowienia) FROM Zamowienie WHERE id_klienta=1", Integer.class);
+    try {
+      assertEquals(initialStock - 2, stock(1));
+      assertEquals(new BigDecimal("12.50"), jdbc.queryForObject(
+          "SELECT cena_jednostkowa FROM Szczegol_Zamowienia WHERE id_zamowienia=?", BigDecimal.class, order));
+      assertTotal(order, "25.00");
+      assertEquals(new BigDecimal("25.00"), jdbc.queryForObject(
+          "SELECT fn_oblicz_wartosc_zamowienia(?)", BigDecimal.class, order));
+      assertEquals("OCZEKUJACA", jdbc.queryForObject(
+          "SELECT status_platnosci FROM Platnosc WHERE id_zamowienia=?", String.class, order));
+    } finally {
+      jdbc.update("DELETE FROM Zamowienie WHERE id_zamowienia=?", order);
+    }
+    assertEquals(initialStock, stock(1));
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void archiveProcedurePreservesSnapshotsAndRestoresStock() {
+    int initialStock = stock(1);
+    int order = order(false);
+    try {
+      int line = insert(order, 1, 2, BigDecimal.TEN);
+      jdbc.update("INSERT INTO Platnosc(id_zamowienia,metoda_platnosci) VALUES (?,'KARTA')", order);
+      jdbc.update("UPDATE Zamowienie SET data_zamowienia='2000-01-01' WHERE id_zamowienia=?", order);
+
+      jdbc.update("CALL sp_archiwizuj_zamowienia('2000-01-02')");
+
+      assertEquals(initialStock, stock(1));
+      assertEquals(new BigDecimal("20.00"), jdbc.queryForObject(
+          "SELECT suma_calkowita FROM Archiwum_Zamowien WHERE id_zamowienia=?", BigDecimal.class, order));
+      assertEquals(new BigDecimal("10.00"), jdbc.queryForObject(
+          "SELECT cena_jednostkowa FROM Archiwum_Szczegol_Zamowienia WHERE id_szczegolu=?", BigDecimal.class, line));
+      assertEquals(0, jdbc.queryForObject(
+          "SELECT COUNT(*) FROM Zamowienie WHERE id_zamowienia=?", Integer.class, order));
+      assertEquals(0, jdbc.queryForObject(
+          "SELECT COUNT(*) FROM Szczegol_Zamowienia WHERE id_zamowienia=?", Integer.class, order));
+      assertEquals(0, jdbc.queryForObject(
+          "SELECT COUNT(*) FROM Platnosc WHERE id_zamowienia=?", Integer.class, order));
+
+      jdbc.update("DELETE FROM Archiwum_Szczegol_Zamowienia WHERE id_zamowienia=?", order);
+      jdbc.update("DELETE FROM Archiwum_Zamowien WHERE id_zamowienia=?", order);
+    } finally {
+      jdbc.update("DELETE FROM Zamowienie WHERE id_zamowienia=?", order);
+    }
   }
 
   @Test
@@ -179,7 +249,7 @@ class SzczegolZamowieniaTriggersTest {
   }
 
   @Test
-  void headerStockFailuresRollBackEarlierProductAdjustmentsAndStatus() {
+  void headerStockFailuresRollBackEarlierProductAdjustmentsOrderAndPayment() {
     int order = order(true);
     insert(order, 1, 1, BigDecimal.ONE);
     insert(order, 2, 1, BigDecimal.ONE);
@@ -189,9 +259,50 @@ class SzczegolZamowieniaTriggersTest {
         "UPDATE Zamowienie SET status_zamowienia='NOWE' WHERE id_zamowienia=?", order));
     jdbc.update("UPDATE Produkt SET stan_magazynowy=? WHERE id_produktu=2", secondStock);
     jdbc.update("UPDATE Zamowienie SET status_zamowienia='NOWE' WHERE id_zamowienia=?", order);
+    jdbc.update("INSERT INTO Platnosc(id_zamowienia,metoda_platnosci) VALUES (?,'KARTA')", order);
     jdbc.update("UPDATE Produkt SET stan_magazynowy=? WHERE id_produktu=2", Integer.MAX_VALUE);
     assertRejected(null, () -> jdbc.update(
         "UPDATE Zamowienie SET status_zamowienia='ANULOWANE' WHERE id_zamowienia=?", order));
+  }
+
+  @Test
+  void cancellationTransitionsOnlyPendingAndPaidPaymentsAlongsideStock() {
+    var transitions = Map.of("OCZEKUJACA", "ANULOWANA", "OPLACONA", "ZWROCONA",
+        "NIEUDANA", "NIEUDANA", "ANULOWANA", "ANULOWANA", "ZWROCONA", "ZWROCONA");
+    for (var transition : transitions.entrySet()) {
+      int initialStock = stock(1);
+      int order = order(false);
+      insert(order, 1, 1, BigDecimal.TEN);
+      jdbc.update("INSERT INTO Platnosc(id_zamowienia,metoda_platnosci,status_platnosci)"
+          + " VALUES (?,'KARTA',?)", order, transition.getKey());
+      assertEquals(initialStock - 1, stock(1));
+      for (String status : List.of("ANULOWANE", "ANULOWANE", "NOWE")) {
+        jdbc.update("UPDATE Zamowienie SET status_zamowienia=? WHERE id_zamowienia=?", status, order);
+        assertEquals(transition.getValue(), jdbc.queryForObject(
+            "SELECT status_platnosci FROM Platnosc WHERE id_zamowienia=?", String.class, order));
+        assertEquals(status.equals("NOWE") ? initialStock - 1 : initialStock, stock(1));
+        assertTotal(order, "10.00");
+      }
+    }
+  }
+
+  @Test
+  void linkedPrescriptionsRequireTheSameCustomerAndSurviveOrderDeletion() {
+    int order = order(false);
+    assertRejected(30011, () -> jdbc.update(
+        "INSERT INTO Recepta(id_klienta,kod_recepty,pesel_pacjenta,id_zamowienia)"
+            + " VALUES (2,'0001','80011501234',?)", order));
+    int rx = prescription(1, "NOWA");
+    assertRejected(30012, () -> jdbc.update(
+        "UPDATE Recepta SET id_zamowienia=? WHERE id_recepty=?", Integer.MAX_VALUE, rx));
+    jdbc.update("UPDATE Recepta SET id_zamowienia=? WHERE id_recepty=?", order, rx);
+    assertRejected(30011, () -> jdbc.update(
+        "UPDATE Recepta SET id_klienta=2 WHERE id_recepty=?", rx));
+    assertRejected(30011, () -> jdbc.update(
+        "UPDATE Zamowienie SET id_klienta=2,id_adresu=2 WHERE id_zamowienia=?", order));
+    jdbc.update("DELETE FROM Zamowienie WHERE id_zamowienia=?", order);
+    assertNull(jdbc.queryForObject("SELECT id_zamowienia FROM Recepta WHERE id_recepty=?",
+        Integer.class, rx));
   }
 
   @Test
@@ -231,7 +342,7 @@ class SzczegolZamowieniaTriggersTest {
         "INSERT INTO Zamowienie(id_klienta,id_adresu) VALUES (?,1)", Integer.MAX_VALUE));
     assertRejected(null, () -> jdbc.update(
         "INSERT INTO Zamowienie(id_klienta,id_adresu) VALUES (NULL,1)"));
-    assertRejected(null, () -> jdbc.update(
+    assertRejected(30010, () -> jdbc.update(
         "INSERT INTO Zamowienie(id_klienta,id_adresu) VALUES (1,NULL)"));
 
     int order = order(false);
@@ -245,7 +356,7 @@ class SzczegolZamowieniaTriggersTest {
         "UPDATE Zamowienie SET id_klienta=? WHERE id_zamowienia=?", Integer.MAX_VALUE, order));
     assertRejected(null, () -> jdbc.update(
         "UPDATE Zamowienie SET id_klienta=NULL WHERE id_zamowienia=?", order));
-    assertRejected(null, () -> jdbc.update(
+    assertRejected(30010, () -> jdbc.update(
         "UPDATE Zamowienie SET id_adresu=NULL WHERE id_zamowienia=?", order));
     jdbc.update("UPDATE Zamowienie SET id_klienta=2,id_adresu=2 WHERE id_zamowienia=?", order);
     assertEquals(2, jdbc.queryForObject(

@@ -184,9 +184,10 @@ components:
           minimum: 1
           example: 1
           readOnly: true
-        login:
+        email:
           type: string
-          maxLength: 50
+          format: email
+          maxLength: 100
         imie:
           type: string
           maxLength: 50
@@ -206,7 +207,7 @@ components:
           default: true
       required:
       - id_pracownika
-      - login
+      - email
       - imie
       - nazwisko
       - rola
@@ -214,9 +215,11 @@ components:
     PracownikCreate:
       type: object
       properties:
-        login:
+        email:
           type: string
-          maxLength: 50
+          format: email
+          minLength: 1
+          maxLength: 100
         haslo:
           type: string
           maxLength: 255
@@ -241,16 +244,18 @@ components:
           example: true
           default: true
       required:
-      - login
+      - email
       - haslo
       - imie
       - nazwisko
     PracownikUpdate:
       type: object
       properties:
-        login:
+        email:
           type: string
-          maxLength: 50
+          format: email
+          minLength: 1
+          maxLength: 100
         haslo:
           type: string
           maxLength: 255
@@ -274,7 +279,7 @@ components:
           type: boolean
           example: true
       required:
-      - login
+      - email
       - imie
       - nazwisko
       - rola

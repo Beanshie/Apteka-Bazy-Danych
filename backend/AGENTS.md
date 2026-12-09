@@ -45,7 +45,8 @@ Check the current implementation, migrations, and tests when changing behavior.
 ## Authentication
 
 - `api/auth.yaml` defines `/auth/csrf`, `/auth/login`, `/auth/me`, and `/auth/logout`
-  under `/api/v1`. Customer credentials use email; employee credentials use login.
+  under `/api/v1`. Both account types use email in `identyfikator`, with
+  `typ_konta` selecting the account table. Employee CRUD exposes `email`.
   Preserve existing BCrypt hashes and reject inactive staff with the same 401 as
   unknown accounts and incorrect passwords. Credential queries use bound parameters.
   Enforce the login password limit of 72 UTF-8 bytes without trimming passwords;
@@ -88,15 +89,17 @@ Check the current implementation, migrations, and tests when changing behavior.
 - Client reads and collections must use ownership predicates. Reject foreign owner
   fields/filters with 403; individual foreign records return 404. Clients create
   NOWE orders and change/delete orders/items only while NOWE; cancellation preserves
-  client/address associations and cannot be reversed by clients. Client prescriptions
-  start NOWA and can be edited/deleted only while NOWA, without status escalation.
+  the owner and all delivery fields. Client prescriptions start NOWA and can be
+  edited/deleted only while NOWA. Only staff write `powod_odrzucenia`. Client
+  prescription writes with an order link check and lock the owned order before
+  the prescription authorization lock.
 - Client order/item writes take a targeted parent authorization lock within the
   mutation transaction; prescription edits/deletes similarly lock the prescription.
   Check current ownership/status under those locks. Keep staff trigger lock behavior
   and all trigger business validation. Do not select from a trigger-updated table
   inside an INSERT/UPDATE just to check authorization: MariaDB can reject it.
 - Provision a known-password active ADMIN before enabling RBAC. There is no public
-  bootstrap endpoint. Preserve seed data and require no RBAC schema migration.
+  bootstrap endpoint. Preserve seed BCrypt hashes when adjusting seed identities.
 - Preserve explicit credentialed CORS origins; never combine credentials with a
   wildcard origin. Disable default login pages, HTTP Basic, and request redirects.
 - Verify with `./mvnw -Dtest=AuthSessionTest,AuthSecurityTest,RbacRoutesTest,RbacOwnershipTest,ApiContextTest,SpringdocTest test`.
@@ -111,16 +114,34 @@ Check the current implementation, migrations, and tests when changing behavior.
 - Add new numbered Flyway migrations for database changes. Do not rewrite
   migrations already applied to a database or repair checksums to hide changes.
   Keep migrations compatible with MariaDB and the existing InnoDB constraints.
+  The current V01–V04 definitions target fresh databases.
+- V04 installs reporting views and stored routines. Keep seed values stable when
+  installing it. Its order summary includes orders without customer addresses.
+  `sp_zloz_zamowienie` relies on V03 for the price snapshot, prescription
+  validation, stock, and totals while creating the order, item, and pending
+  payment in one transaction.
+- `sp_archiwizuj_zamowienia` copies old orders and items to archive tables, then
+  deletes live headers so V03 restores stock and foreign keys remove the items
+  and payments. `sp_wyczysc_baze` truncates live tables with foreign-key checks
+  disabled. Exercise these routines only on an isolated test database.
 - `V03__szczegol_zamowienia_triggers.sql` owns item price defaults, insert/update
-  prescription validation, stock changes, order totals, and header address
-  ownership. Item and order mutations rely on these
+  prescription validation, stock changes, order totals, delivery and ownership
+  validation, and payment status updates on cancellation. Mutations rely on these
   checks inside their SQL statements. Do not duplicate database validation or
   stock/total updates in Java services.
-- Header BEFORE INSERT/UPDATE triggers validate that the address belongs to the
-  customer, using shared locks on the referenced customer and address. Missing
-  customers and NULL references remain database constraint failures. Header
-  updates validate ownership only when the customer or address changes, so item
-  total adjustments do not repeat these lookups.
+- Header triggers require an owned address for KURIER and a nonblank pickup point
+  for PACZKOMAT. For ODBIOR_OSOBISTY both fields may be null. Validate ownership
+  of any supplied address using shared locks on the customer and address. Header
+  updates check changed delivery fields and check address ownership when the
+  customer or address changes. Item total adjustments skip these lookups.
+- Prescription codes are four-digit strings. `data_wystawienia` uses the SQL
+  DATE default on create and preserves the stored date on omitted or null PUT
+  input. `Recepta.id_zamowienia` is an optional same-customer order link,
+  independent of the item-level prescription. Prescription triggers validate the
+  link while locking the referenced order. Header customer changes also verify
+  linked prescriptions.
+- `zapisane` and product `aktywny` are data fields. Both default to true on
+  creation and retain their value on omitted or null PUT input.
 - On insert, a NULL `cena_jednostkowa` asks the BEFORE INSERT trigger to copy
   `Produkt.cena`; an explicitly supplied price is preserved. Avoid selecting from
   `Produkt` in an INSERT whose trigger also updates `Produkt`: MariaDB rejects
@@ -156,7 +177,9 @@ Check the current implementation, migrations, and tests when changing behavior.
   AFTER UPDATE trigger, using atomic arithmetic on referenced products in ascending
   ID order. Cancellation restores stock; reactivation reserves it. Repeated status
   updates and transitions between active statuses do not change reservations.
-  Stock-restoration INT overflow rejects and rolls back the entire header change.
+  Entering ANULOWANE also changes OCZEKUJACA payments to ANULOWANA and OPLACONA
+  payments to ZWROCONA. A failure rolls back the header, reservations, and payment
+  together. Repeated cancellations and reactivation leave the payment status intact.
 - The header BEFORE UPDATE trigger validates prescription ownership on customer
   changes. Reactivation also validates prescription requirements and NOWA or
   ZWERYFIKOWANA status. Ordinary header edits and cancellation can retain fulfilled
@@ -164,7 +187,8 @@ Check the current implementation, migrations, and tests when changing behavior.
   total-only updates issued by item triggers, avoiding recursive item-table reads.
 - Delete an order with a single header DELETE. Its BEFORE DELETE trigger restores
   active-order stock using atomic arithmetic in ascending product ID order, then
-  foreign-key cascades remove items and payments. Cancelled orders release no
+  foreign keys remove items and payments and clear `Recepta.id_zamowienia`.
+  Cancelled orders release no
   stock. Cascades do not execute the item-delete trigger; keep that trigger for
   standalone item deletion. Stock overflow rolls back the entire deletion.
   Order creation needs no Java row locks. Staff header UPDATE/DELETE acquire their
@@ -188,6 +212,9 @@ Check the current implementation, migrations, and tests when changing behavior.
   not exist; `30007` means a product referenced by an update does not exist. Both
   become `NoSuchElementException` (HTTP 404). Code `30008` means an address belongs
   to another customer (HTTP 400), and `30009` means an address is missing (HTTP 404).
+  Code `30010` means invalid delivery details and `30011` means mismatched owners
+  for a linked prescription and order (both HTTP 400). Code `30012` means the
+  linked order is missing (HTTP 404).
   Preserve the separate handling of other integrity and database failures.
 - Deploy changes that transfer responsibilities between services and triggers
   together, with application writes stopped during the transition.

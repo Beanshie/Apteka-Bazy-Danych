@@ -26,7 +26,7 @@ public class AdresKlientaService {
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
         try {
             return jdbc.queryForObject(
-                    "SELECT id_adresu,id_klienta,ulica,numer_domu,numer_mieszkania,kod_pocztowy,miasto"
+                    "SELECT id_adresu,id_klienta,ulica,numer_domu,numer_mieszkania,kod_pocztowy,miasto,zapisane"
                             + " FROM Adres_Klienta WHERE id_adresu=:id" + ResourceAccess.scope(actor, "id_klienta"),
                     ResourceAccess.parameters(actor).addValue("id", id),
                     new BeanPropertyRowMapper<>(AdresKlienta.class));
@@ -39,7 +39,7 @@ public class AdresKlientaService {
         idKlienta = actor.ownerFilter(idKlienta);
         StringBuilder sql =
                 new StringBuilder(
-                        "SELECT id_adresu,id_klienta,ulica,numer_domu,numer_mieszkania,kod_pocztowy,miasto FROM"
+                        "SELECT id_adresu,id_klienta,ulica,numer_domu,numer_mieszkania,kod_pocztowy,miasto,zapisane FROM"
                                 + " Adres_Klienta ");
         Map<String, Object> parameters = new LinkedHashMap<>();
         if (idKlienta != null) {
@@ -61,12 +61,13 @@ public class AdresKlientaService {
         parameters.put("numer_mieszkania", value.getNumerMieszkania());
         parameters.put("kod_pocztowy", value.getKodPocztowy());
         parameters.put("miasto", value.getMiasto());
+        parameters.put("zapisane", value.getZapisane() == null || value.getZapisane());
         var key = new GeneratedKeyHolder();
         try {
             jdbc.update(
                     "INSERT INTO Adres_Klienta"
-                            + " (id_klienta,ulica,numer_domu,numer_mieszkania,kod_pocztowy,miasto) VALUES"
-                            + " (:id_klienta,:ulica,:numer_domu,:numer_mieszkania,:kod_pocztowy,:miasto)",
+                            + " (id_klienta,ulica,numer_domu,numer_mieszkania,kod_pocztowy,miasto,zapisane) VALUES"
+                            + " (:id_klienta,:ulica,:numer_domu,:numer_mieszkania,:kod_pocztowy,:miasto,:zapisane)",
                     new MapSqlParameterSource(parameters),
                     key,
                     new String[]{"id_adresu"});
@@ -89,13 +90,15 @@ public class AdresKlientaService {
         parameters.put("numer_mieszkania", value.getNumerMieszkania());
         parameters.put("kod_pocztowy", value.getKodPocztowy());
         parameters.put("miasto", value.getMiasto());
+        parameters.put("zapisane", value.getZapisane());
         parameters.put("_id", id);
 
         int rows= jdbc.update(
                 "UPDATE Adres_Klienta SET"
                         + " ulica=:ulica,numer_domu=:numer_domu,"
                         + "numer_mieszkania=:numer_mieszkania,kod_pocztowy=:kod_pocztowy,"
-                        + "miasto=:miasto WHERE id_adresu=:_id  AND id_klienta=:id_klienta",
+                        + "miasto=:miasto,zapisane=COALESCE(:zapisane,zapisane)"
+                        + " WHERE id_adresu=:_id AND id_klienta=:id_klienta",
                 new MapSqlParameterSource(parameters));
         if(rows==0)
             throw new NoSuchElementException("Nie znaleziono rekordu");

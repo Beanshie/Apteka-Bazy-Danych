@@ -5,6 +5,7 @@ import static pk.bd.apteka.TestActors.ADMIN;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.*;
@@ -54,11 +55,11 @@ class ServiceCleanupTest {
   @BeforeEach
   void createResources() {
     employee = employees.create(
-        new PracownikCreate("cleanup-" + UUID.randomUUID(), "secret", "Jan", "Nowak"));
+        new PracownikCreate("cleanup-" + UUID.randomUUID() + "@example.com", "secret", "Jan", "Nowak"));
     product = products.create(
         new ProduktCreate(1, 1, "Cleanup product", BigDecimal.TEN).stanMagazynowy(10));
-    prescription = prescriptions.create(new ReceptaCreate(1, "cleanup", "12345678901"), ADMIN);
-    order = orders.create(new ZamowienieCreate(1, 1), ADMIN);
+    prescription = prescriptions.create(new ReceptaCreate(1, "0110", "12345678901"), ADMIN);
+    order = orders.create(new ZamowienieCreate(1).idAdresu(1), ADMIN);
     payment = payments.create(
         new PlatnoscCreate(order.getIdZamowienia(), "KARTA").statusPlatnosci(null), ADMIN);
   }
@@ -74,7 +75,7 @@ class ServiceCleanupTest {
 
   private PracownikUpdate employeeUpdate() {
     return new PracownikUpdate()
-        .login(employee.getLogin()).imie(employee.getImie()).nazwisko(employee.getNazwisko())
+        .email(employee.getEmail()).imie(employee.getImie()).nazwisko(employee.getNazwisko())
         .rola(PracownikUpdate.RolaEnum.fromValue(employee.getRola().getValue()))
         .aktywny(employee.getAktywny());
   }
@@ -105,6 +106,49 @@ class ServiceCleanupTest {
   private String passwordHash() {
     return jdbc.queryForObject(
         "SELECT haslo FROM Pracownik WHERE id_pracownika=?", String.class, employee.getIdPracownika());
+  }
+
+  @Test
+  void productMetadataAndAddressFlagRoundTripThroughCrud() {
+    assertTrue(product.getAktywny());
+    var updatedProduct = products.update(product.getIdProduktu(), productUpdate()
+        .zdjeciaUrl("https://example.com/product.png").skladnikiAktywne("Składnik")
+        .dawkowanie("Testowe dawkowanie").opis("Opis produktu").aktywny(false));
+    assertEquals("https://example.com/product.png", updatedProduct.getZdjeciaUrl());
+    assertEquals("Składnik", updatedProduct.getSkladnikiAktywne());
+    assertEquals("Testowe dawkowanie", updatedProduct.getDawkowanie());
+    assertEquals("Opis produktu", updatedProduct.getOpis());
+    assertFalse(updatedProduct.getAktywny());
+    assertTrue(products.list(1, 1).contains(updatedProduct));
+    var clearedProduct = products.update(product.getIdProduktu(), productUpdate());
+    assertNull(clearedProduct.getOpis());
+    assertFalse(clearedProduct.getAktywny());
+
+    var address = addresses.create(new AdresKlientaCreate(1, "Testowa", "1", "00-001", "Warszawa"), ADMIN);
+    try {
+      assertTrue(address.getZapisane());
+      var update = new AdresKlientaUpdate().idKlienta(1).ulica("Testowa").numerDomu("1")
+          .kodPocztowy("00-001").miasto("Warszawa").zapisane(false);
+      var unsaved = addresses.update(address.getIdAdresu(), update, ADMIN);
+      assertFalse(unsaved.getZapisane());
+      assertTrue(addresses.list(1, ADMIN).contains(unsaved));
+      assertFalse(addresses.update(address.getIdAdresu(), update.zapisane(null), ADMIN).getZapisane());
+    } finally {
+      addresses.delete(address.getIdAdresu(), ADMIN);
+    }
+  }
+
+  @Test
+  void staffCanWritePrescriptionRejectionReasonAndRetainTheDefaultDate() {
+    LocalDate currentDate = jdbc.queryForObject("SELECT CURRENT_DATE", LocalDate.class);
+    assertEquals(currentDate, prescription.getDataWystawienia());
+    int id = prescription.getIdRecepty();
+    var updated = prescriptions.update(id, prescriptionUpdate()
+        .statusRecepty(ReceptaUpdate.StatusReceptyEnum.ODRZUCONA)
+        .powodOdrzucenia("Błędny kod").idZamowienia(order.getIdZamowienia()), ADMIN);
+    assertEquals("Błędny kod", updated.getPowodOdrzucenia());
+    assertEquals(order.getIdZamowienia(), updated.getIdZamowienia());
+    assertEquals(currentDate, updated.getDataWystawienia());
   }
 
   private List<List<Map<String, Object>>> databaseState() {
@@ -188,7 +232,7 @@ class ServiceCleanupTest {
   @Test
   void paymentCanMoveToAnotherOrderButCannotDuplicateAnExistingPayment() {
     var otherOrder = orders.create(
-        new ZamowienieCreate(1, 1), ADMIN);
+        new ZamowienieCreate(1).idAdresu(1), ADMIN);
     try {
       var moved = payments.update(payment.getIdPlatnosci(),
           paymentUpdate().idZamowienia(otherOrder.getIdZamowienia()), ADMIN);
@@ -228,7 +272,7 @@ class ServiceCleanupTest {
     assertRejected(DataIntegrityViolationException.class,
         () -> products.update(product.getIdProduktu(), productUpdate().nazwaProduktu("x".repeat(101))));
     assertRejected(DataIntegrityViolationException.class,
-        () -> employees.update(employee.getIdPracownika(), employeeUpdate().login("admin_apteka")));
+        () -> employees.update(employee.getIdPracownika(), employeeUpdate().email("admin_apteka@example.com")));
     assertRejected(DataIntegrityViolationException.class,
         () -> prescriptions.update(prescription.getIdRecepty(), prescriptionUpdate().kodRecepty(null), ADMIN));
     assertRejected(DataIntegrityViolationException.class,
@@ -242,15 +286,15 @@ class ServiceCleanupTest {
         () -> suppliers.create(new DostawcaCreate("Duplicate NIP").nip("6340024921")),
         () -> customers.create(new KlientCreate().imie("Jan").nazwisko("Nowak")
             .email("j.kowalski@example.com").haslo("secret")),
-        () -> employees.create(new PracownikCreate(employee.getLogin(), "secret", "Jan", "Nowak")),
+        () -> employees.create(new PracownikCreate(employee.getEmail(), "secret", "Jan", "Nowak")),
         () -> addresses.create(
             new AdresKlientaCreate(Integer.MAX_VALUE, "Testowa", "1", "00-001", "Warszawa"), ADMIN),
         () -> products.create(new ProduktCreate(Integer.MAX_VALUE, 1, "Missing category", BigDecimal.ONE)),
         () -> products.create(new ProduktCreate(1, Integer.MAX_VALUE, "Missing supplier", BigDecimal.ONE)),
-        () -> prescriptions.create(new ReceptaCreate(Integer.MAX_VALUE, "missing", "12345678901"), ADMIN),
+        () -> prescriptions.create(new ReceptaCreate(Integer.MAX_VALUE, "0111", "12345678901"), ADMIN),
         () -> payments.create(new PlatnoscCreate(Integer.MAX_VALUE, "KARTA"), ADMIN),
         () -> payments.create(new PlatnoscCreate(order.getIdZamowienia(), "KARTA"), ADMIN),
-        () -> orders.create(new ZamowienieCreate(Integer.MAX_VALUE, 1), ADMIN),
+        () -> orders.create(new ZamowienieCreate(Integer.MAX_VALUE).idAdresu(1), ADMIN),
         () -> items.create(new SzczegolZamowieniaCreate(2).ilosc(0), order.getIdZamowienia(), ADMIN));
     for (var create : invalidCreates) {
       var before = databaseState();

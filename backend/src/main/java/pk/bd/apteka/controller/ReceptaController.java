@@ -1,5 +1,6 @@
 package pk.bd.apteka.controller;
 
+import jakarta.validation.ConstraintViolationException;
 import java.util.*;
 
 import org.slf4j.Logger;
@@ -7,6 +8,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import pk.bd.apteka.api.ReceptaApi;
 import pk.bd.apteka.dto.*;
@@ -110,5 +112,10 @@ public class ReceptaController implements ReceptaApi {
             LOGGER.error("Database operation failed", error);
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<Void> invalidRequest() {
+        return ResponseEntity.badRequest().build();
     }
 }

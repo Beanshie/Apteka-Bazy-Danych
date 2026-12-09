@@ -50,7 +50,7 @@ paths:
         required: false
         schema:
           type: string
-          maxLength: 10
+          pattern: '^[0-9]{4}$'
       - name: status_recepty
         in: query
         required: false
@@ -161,8 +161,8 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ReceptaUpdate'
-      description: Zastępuje wszystkie edytowalne dane zasobu. Pola nullable pominięte
-        lub ustawione na null są czyszczone.
+      description: Zastępuje edytowalne dane recepty. Pominięta lub pusta data wystawienia
+        zachowuje dotychczasową wartość. Pominięte lub puste id_zamowienia odłącza receptę.
     delete:
       parameters:
       - $ref: "#/components/parameters/CsrfHeader"
@@ -218,7 +218,7 @@ components:
           example: 1
         kod_recepty:
           type: string
-          maxLength: 10
+          pattern: '^[0-9]{4}$'
         pesel_pacjenta:
           type: string
           maxLength: 11
@@ -226,12 +226,26 @@ components:
           type: string
           default: NOWA
           enum: *id001
+        powod_odrzucenia:
+          type: string
+          nullable: true
+          description: Powód odrzucenia edytowany przez personel.
+        data_wystawienia:
+          type: string
+          format: date
+        id_zamowienia:
+          type: integer
+          format: int32
+          minimum: 1
+          nullable: true
+          description: Opcjonalne powiązanie z zamówieniem tego samego klienta.
       required:
       - id_recepty
       - id_klienta
       - kod_recepty
       - pesel_pacjenta
       - status_recepty
+      - data_wystawienia
     ReceptaCreate:
       type: object
       properties:
@@ -242,7 +256,7 @@ components:
           example: 1
         kod_recepty:
           type: string
-          maxLength: 10
+          pattern: '^[0-9]{4}$'
         pesel_pacjenta:
           type: string
           maxLength: 11
@@ -254,6 +268,21 @@ components:
           - ZWERYFIKOWANA
           - ZREALIZOWANA
           - ODRZUCONA
+        powod_odrzucenia:
+          type: string
+          nullable: true
+          description: Powód odrzucenia edytowany przez personel.
+        data_wystawienia:
+          type: string
+          format: date
+          nullable: true
+          description: Null lub pominięcie używa bieżącej daty bazy danych.
+        id_zamowienia:
+          type: integer
+          format: int32
+          minimum: 1
+          nullable: true
+          description: Opcjonalne powiązanie z zamówieniem tego samego klienta.
       required:
       - id_klienta
       - kod_recepty
@@ -268,7 +297,7 @@ components:
           example: 1
         kod_recepty:
           type: string
-          maxLength: 10
+          pattern: '^[0-9]{4}$'
         pesel_pacjenta:
           type: string
           maxLength: 11
@@ -279,6 +308,21 @@ components:
           - ZWERYFIKOWANA
           - ZREALIZOWANA
           - ODRZUCONA
+        powod_odrzucenia:
+          type: string
+          nullable: true
+          description: Powód odrzucenia edytowany przez personel.
+        data_wystawienia:
+          type: string
+          format: date
+          nullable: true
+          description: Null lub pominięcie zachowuje dotychczasową datę.
+        id_zamowienia:
+          type: integer
+          format: int32
+          minimum: 1
+          nullable: true
+          description: Opcjonalne powiązanie z zamówieniem tego samego klienta.
       required:
       - id_klienta
       - kod_recepty

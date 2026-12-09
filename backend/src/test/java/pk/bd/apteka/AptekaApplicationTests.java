@@ -34,7 +34,7 @@ class AptekaApplicationTests {
   @Autowired JdbcTemplate jdbc;
 
   private Zamowienie orderWithItem(int product, int quantity) {
-    var order = orders.create(new ZamowienieCreate(1, 1), ADMIN);
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1), ADMIN);
     try {
       items.create(new SzczegolZamowieniaCreate(product).ilosc(quantity), order.getIdZamowienia(), ADMIN);
       return orders.get(order.getIdZamowienia(), ADMIN);
@@ -65,7 +65,7 @@ class AptekaApplicationTests {
 
   @Test
   void invalidItemRequestPreservesItsOrder() {
-    var order = orders.create(new ZamowienieCreate(1, 1), ADMIN);
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1), ADMIN);
     int id = order.getIdZamowienia();
     try {
       assertThrows(IllegalArgumentException.class,
@@ -249,7 +249,7 @@ class AptekaApplicationTests {
     var category =
         categories.create(new KategoriaCreate().nazwaKategorii("Refactor category").opis("old"));
     var supplier = suppliers.create(new DostawcaCreate("Refactor supplier"));
-    var employeeRequest = new PracownikCreate("refactor-user", "secret123", "Jan", "Nowak");
+    var employeeRequest = new PracownikCreate("refactor-user@example.com", "secret123", "Jan", "Nowak");
     var employee = employees.create(employeeRequest);
     try {
       assertNull(
@@ -273,7 +273,7 @@ class AptekaApplicationTests {
       employees.update(
           employee.getIdPracownika(),
           new PracownikUpdate()
-              .login(employee.getLogin())
+              .email(employee.getEmail())
               .imie(employee.getImie())
               .nazwisko(employee.getNazwisko())
               .rola(PracownikUpdate.RolaEnum.KIEROWNIK)
@@ -306,7 +306,7 @@ class AptekaApplicationTests {
   @Test
   void relatedResourcesMapEnumsTimestampsAndMissingDeletes() {
     var address = addresses.create(new AdresKlientaCreate(1, "Testowa", "1", "00-001", "Warszawa"), ADMIN);
-    var prescription = prescriptions.create(new ReceptaCreate(1, "ref-rx", "12345678901"), ADMIN);
+    var prescription = prescriptions.create(new ReceptaCreate(1, "0113", "12345678901"), ADMIN);
     var order = orderWithItem(1, 1);
     var payment = payments.create(new PlatnoscCreate(order.getIdZamowienia(), "KARTA"), ADMIN);
     try {

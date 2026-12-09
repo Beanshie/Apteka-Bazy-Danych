@@ -209,6 +209,7 @@ components:
           - OCZEKUJACA
           - OPLACONA
           - NIEUDANA
+          - ANULOWANA
           - ZWROCONA
         data_platnosci:
           type: string
@@ -241,6 +242,7 @@ components:
           - OCZEKUJACA
           - OPLACONA
           - NIEUDANA
+          - ANULOWANA
           - ZWROCONA
         data_platnosci:
           type: string
@@ -269,6 +271,7 @@ components:
           - OCZEKUJACA
           - OPLACONA
           - NIEUDANA
+          - ANULOWANA
           - ZWROCONA
         data_platnosci:
           type: string

@@ -122,7 +122,8 @@ components:
           type: string
           minLength: 1
           maxLength: 100
-          description: Email klienta (do 100 znaków) albo login pracownika (do 50 znaków).
+          format: email
+          description: Adres email klienta albo pracownika.
         haslo:
           type: string
           format: password
@@ -142,6 +143,7 @@ components:
           $ref: '#/components/schemas/TypKonta'
         identyfikator:
           type: string
+          format: email
         imie:
           type: string
         nazwisko:
