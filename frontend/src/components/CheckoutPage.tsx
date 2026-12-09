@@ -550,7 +550,7 @@ export const CheckoutPage: React.FC = () => {
                   key={opt.value}
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                     otcDeliveryMethod === opt.value
-                      ? 'border-primary bg-accent/60'
+                      ? 'border-primary bg-secondary/60'
                       : 'border-border hover:bg-muted/50'
                   }`}
                 >
@@ -572,7 +572,7 @@ export const CheckoutPage: React.FC = () => {
           )}
 
           {hasRx && !hasOtc && (
-            <div className="flex items-start gap-3 p-4 rounded-xl border border-primary bg-accent/60">
+            <div className="flex items-start gap-3 p-4 rounded-xl border border-primary bg-secondary/60">
               <input
                 type="radio"
                 checked
@@ -603,7 +603,7 @@ export const CheckoutPage: React.FC = () => {
                 <label
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                     mixedMode === 'pickup_all'
-                      ? 'border-primary bg-accent/60'
+                      ? 'border-primary bg-secondary/60'
                       : 'border-border hover:bg-muted/50'
                   }`}
                 >
@@ -624,7 +624,7 @@ export const CheckoutPage: React.FC = () => {
                 <label
                   className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                     mixedMode === 'split'
-                      ? 'border-primary bg-accent/60'
+                      ? 'border-primary bg-secondary/60'
                       : 'border-border hover:bg-muted/50'
                   }`}
                 >
@@ -661,7 +661,7 @@ export const CheckoutPage: React.FC = () => {
                         key={opt.value}
                         className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                           splitDeliveryMethod === opt.value
-                            ? 'border-primary bg-accent/60'
+                            ? 'border-primary bg-secondary/60'
                             : 'border-border hover:bg-muted/50'
                         }`}
                       >
@@ -733,7 +733,7 @@ export const CheckoutPage: React.FC = () => {
                     key={adres.id_adresu}
                     className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                       selectedAdresId === adres.id_adresu
-                        ? 'border-primary bg-accent/60'
+                        ? 'border-primary bg-secondary/60'
                         : 'border-border hover:bg-muted/50'
                     }`}
                   >
@@ -952,7 +952,7 @@ export const CheckoutPage: React.FC = () => {
                 key={m.value}
                 className={`flex items-start gap-3 p-3.5 rounded-xl border cursor-pointer transition-all ${
                   metodaPlatnosci === m.value
-                    ? 'border-primary bg-accent/60'
+                    ? 'border-primary bg-secondary/60'
                     : 'border-border hover:bg-muted/50'
                 }`}
               >

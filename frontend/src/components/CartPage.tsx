@@ -12,7 +12,7 @@ export const CartPage: React.FC = () => {
   if (items.length === 0) {
     return (
       <div className="space-y-5">
-        <h1 className="text-2xl font-bold text-foreground">Koszyk</h1>
+        <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground">Koszyk</h1>
         <div className="bg-card rounded-2xl shadow-sm border border-border/80 py-16 text-center">
           <p className="text-foreground font-medium">Twój koszyk jest pusty</p>
           <Link to="/" className="inline-block mt-4 text-sm font-medium text-primary hover:underline">
@@ -26,7 +26,9 @@ export const CartPage: React.FC = () => {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-foreground">Koszyk ({count})</h1>
+        <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground">
+          Koszyk ({count})
+        </h1>
         <button
           type="button"
           onClick={clear}
@@ -86,13 +88,15 @@ export const CartPage: React.FC = () => {
           </div>
           <div className="flex justify-between pt-3 border-t border-border/60">
             <span className="font-medium text-foreground/80">Razem</span>
-            <span className="text-xl font-bold text-card-foreground">{zl(total)}</span>
+            <span className="font-serif text-xl font-semibold text-card-foreground tabular-nums">
+              {zl(total)}
+            </span>
           </div>
           <button
             type="button"
             disabled={items.length === 0 || (isAuthenticated && !isKlient)}
             onClick={() => navigate(isAuthenticated ? '/zamowienie/nowe' : '/login')}
-            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-primary hover:bg-primary/90 active:bg-primary/80 disabled:opacity-50 text-primary-foreground font-medium text-sm rounded-xl transition-all shadow-sm hover:shadow-md shadow-primary/20"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-accent hover:bg-accent/90 active:bg-accent/85 disabled:opacity-50 text-accent-foreground font-medium text-sm rounded-full transition-all shadow-xs cursor-pointer"
           >
             Złóż zamówienie
           </button>

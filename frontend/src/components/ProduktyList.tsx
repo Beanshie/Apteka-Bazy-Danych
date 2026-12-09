@@ -7,11 +7,21 @@ import { kategorieService } from '../services/kategorieService';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { RxBadge, StockBadge } from './Badges';
-import { CategoryIcon } from './CategoryIcon';
 import { zl } from '../utils/format';
 
 type RxFilter = 'all' | 'otc' | 'rx';
 type SortOption = 'default' | 'price_asc' | 'price_desc';
+
+const getCategoryHeaderBg = (categoryName?: string): string => {
+  const name = (categoryName ?? '').toLowerCase();
+  if (name.includes('przeciwból')) return 'bg-[#E3ECE4]'; // szałwiowa zieleń
+  if (name.includes('antybiot')) return 'bg-[#EFE5D5]'; // ciepły beż
+  if (name.includes('witamin') || name.includes('suplement')) return 'bg-[#EBE5F1]'; // jasna lawenda
+  if (name.includes('pokarm') || name.includes('syrop') || name.includes('traw')) return 'bg-[#E2EDE8]'; // miękki eukaliptus
+  if (name.includes('okulist') || name.includes('ocz')) return 'bg-[#E4ECF0]'; // mglisty błękit
+  if (name.includes('dermatolog') || name.includes('maś') || name.includes('skór')) return 'bg-[#F2E6DC]'; // ciepła brzoskwinia
+  return 'bg-[#EAE4D8]'; // ciepły len
+};
 
 const RX_FILTER_OPTIONS: { value: RxFilter; label: string }[] = [
   { value: 'all', label: 'Wszystkie' },
@@ -166,7 +176,9 @@ export const ProduktyList: React.FC = () => {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-foreground">Katalog produktów</h1>
+        <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground">
+          Katalog produktów
+        </h1>
         {!loading && (
           <span className="text-xs text-muted-foreground">
             Wyświetlono {filtered.length} z {produkty.length}
@@ -334,67 +346,60 @@ export const ProduktyList: React.FC = () => {
             return (
               <article
                 key={produkt.id_produktu}
-                className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden flex flex-col hover:shadow-md hover:border-border transition-all"
+                className="rounded-2xl border border-border bg-card overflow-hidden flex flex-col shadow-xs hover:shadow-md transition-all"
               >
-                {/* Góra karty: obszar wizualny z ikoną kategorii + RxBadge */}
+                {/* Górna część: pastelowy nagłówek wg kategorii z numerem #id i szeryfową nazwą */}
                 <Link
                   to={`/produkty/${produkt.id_produktu}`}
-                  className="relative h-36 bg-gradient-to-br from-muted/50 to-accent/60 flex items-center justify-center border-b border-border/60 group"
+                  className={`${getCategoryHeaderBg(kat?.nazwa_kategorii)} px-5 pt-4 pb-5 min-h-[124px] border-b border-border/60 flex flex-col justify-between gap-3 group`}
                 >
-                  <div className="transform group-hover:scale-105 transition-transform duration-200">
-                    <CategoryIcon categoryName={kat?.nazwa_kategorii} />
-                  </div>
-                  {produkt.wymaga_recepty && (
-                    <div className="absolute top-3 right-3">
-                      <RxBadge required={true} />
-                    </div>
-                  )}
+                  <span className="text-[11px] font-mono text-muted-foreground tracking-wide">
+                    #{produkt.id_produktu}
+                  </span>
+                  <h2 className="font-serif text-lg font-semibold text-primary group-hover:text-primary/80 leading-snug line-clamp-2 transition-colors">
+                    {produkt.nazwa_produktu}
+                  </h2>
                 </Link>
 
-                {/* Środek karty: kategoria, nazwa, dostępność */}
-                <div className="p-4 flex-1 flex flex-col gap-2">
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground truncate">
-                    {kat ? kat.nazwa_kategorii : 'Produkt apteczny'}
-                  </p>
+                {/* Dolna część: kategoria, miękka pigułka statusu, szeryfowa cena i terakotowy przycisk */}
+                <div className="bg-card p-5 flex-1 flex flex-col justify-between gap-4">
+                  <div className="space-y-2.5">
+                    <p className="text-xs text-muted-foreground truncate">
+                      {kat ? kat.nazwa_kategorii : 'Produkt apteczny'}
+                    </p>
 
-                  <Link
-                    to={`/produkty/${produkt.id_produktu}`}
-                    className="font-semibold text-card-foreground hover:text-primary leading-snug line-clamp-2 transition-colors"
-                  >
-                    {produkt.nazwa_produktu}
-                  </Link>
-
-                  <div className="pt-1 mt-auto">
-                    <StockBadge qty={stock} />
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <StockBadge qty={stock} />
+                      {produkt.wymaga_recepty && <RxBadge required={true} />}
+                    </div>
                   </div>
-                </div>
 
-                {/* Dół karty: cena + przycisk Dodaj do koszyka */}
-                <div className="px-4 pb-4 pt-3 border-t border-border/60 flex items-center justify-between gap-2">
-                  <span className="text-lg font-bold text-card-foreground whitespace-nowrap">
-                    {zl(produkt.cena)}
-                  </span>
+                  <div className="pt-3 border-t border-border/60 flex items-center justify-between gap-2">
+                    <span className="font-serif text-xl font-semibold text-card-foreground whitespace-nowrap tabular-nums">
+                      {zl(produkt.cena)}
+                    </span>
 
-                  {!isEmployee && (
-                    <button
-                      type="button"
-                      disabled={!canAddMore && !isJustAdded}
-                      onClick={() => handleAddToCart(produkt)}
-                      className={`px-3 py-2 rounded-xl text-xs font-semibold transition-all whitespace-nowrap ${
-                        isJustAdded
-                          ? 'bg-emerald-600 text-primary-foreground'
-                          : 'bg-primary hover:bg-primary/90 active:bg-primary/80 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed text-primary-foreground shadow-sm shadow-primary/20'
-                      }`}
-                    >
-                      {isJustAdded
-                        ? 'Dodano ✓'
-                        : stock <= 0
-                          ? 'Niedostępny'
-                          : inCart >= stock
-                            ? 'Maks. w koszyku'
-                            : 'Dodaj do koszyka'}
-                    </button>
-                  )}
+                    {!isEmployee && (
+                      <button
+                        type="button"
+                        disabled={!canAddMore && !isJustAdded}
+                        onClick={() => handleAddToCart(produkt)}
+                        className={`px-3.5 py-2 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer ${
+                          isJustAdded
+                            ? 'bg-status-success text-white'
+                            : 'bg-accent hover:bg-accent/90 active:bg-accent/85 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed text-accent-foreground shadow-xs'
+                        }`}
+                      >
+                        {isJustAdded
+                          ? 'Dodano ✓'
+                          : stock <= 0
+                            ? 'Niedostępny'
+                            : inCart >= stock
+                              ? 'Maks. w koszyku'
+                              : 'Dodaj do koszyka'}
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );

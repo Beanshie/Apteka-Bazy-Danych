@@ -103,7 +103,7 @@ export const ProduktDetails: React.FC = () => {
 
       {/* Główna karta produktu */}
       <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-6 sm:p-8 grid md:grid-cols-2 gap-8 items-start">
-        <div className="aspect-square max-h-80 w-full rounded-2xl bg-gradient-to-br from-muted/50 to-accent/70 border border-border/60 flex items-center justify-center">
+        <div className="aspect-square max-h-80 w-full rounded-2xl bg-secondary/50 border border-border/60 flex items-center justify-center">
           <CategoryIcon categoryName={kategoria?.nazwa_kategorii} className="w-28 h-28" />
         </div>
 
@@ -114,7 +114,7 @@ export const ProduktDetails: React.FC = () => {
             </p>
           )}
 
-          <h2 className="text-2xl font-bold text-card-foreground leading-tight">
+          <h2 className="font-serif text-2xl sm:text-3xl font-semibold text-primary leading-tight">
             {produkt.nazwa_produktu}
           </h2>
 
@@ -124,7 +124,9 @@ export const ProduktDetails: React.FC = () => {
           </div>
 
           <div className="pt-4 border-t border-border/60">
-            <p className="text-3xl font-bold text-card-foreground">{zl(produkt.cena)}</p>
+            <p className="font-serif text-3xl font-semibold text-card-foreground tabular-nums">
+              {zl(produkt.cena)}
+            </p>
             <p className="text-xs text-muted-foreground mt-1">cena brutto za 1 opakowanie</p>
           </div>
 
@@ -167,7 +169,7 @@ export const ProduktDetails: React.FC = () => {
                 type="button"
                 onClick={handleAdd}
                 disabled={maxQty === 0}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 bg-primary hover:bg-primary/90 active:bg-primary/80 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed text-primary-foreground font-semibold text-sm rounded-xl transition-all shadow-sm shadow-primary/20"
+                className="w-full inline-flex items-center justify-center gap-2 px-5 py-3 bg-accent hover:bg-accent/90 active:bg-accent/85 disabled:bg-muted disabled:text-muted-foreground disabled:cursor-not-allowed text-accent-foreground font-semibold text-sm rounded-full transition-all shadow-xs cursor-pointer"
               >
                 {stock === 0
                   ? 'Produkt niedostępny'

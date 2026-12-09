@@ -106,7 +106,9 @@ export const OrdersPage: React.FC = () => {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-foreground">Moje zamówienia</h1>
+        <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-foreground">
+          Moje zamówienia
+        </h1>
       </div>
 
       {confirmationMessage && !bannerDismissed && (
@@ -222,7 +224,7 @@ export const OrdersPage: React.FC = () => {
                       >
                         <Link
                           to={`/zamowienia/${zamowienie.id_zamowienia}`}
-                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl border border-border text-xs font-semibold text-primary hover:bg-accent hover:border-primary/30 transition-all"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-border text-xs font-semibold text-primary hover:bg-muted hover:border-primary/40 transition-all"
                         >
                           Szczegóły →
                         </Link>
