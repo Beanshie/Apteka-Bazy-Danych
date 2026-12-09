@@ -6,7 +6,15 @@
 
 @theme inline {
   --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
-  --font-heading: var(--font-sans);
+  --font-serif: 'Lora', ui-serif, Georgia, Cambria, 'Times New Roman', serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --font-heading: var(--font-serif);
+  --color-status-rx: var(--status-rx);
+  --color-status-success: var(--status-success);
+  --color-status-warning: var(--status-warning);
+  --color-status-error: var(--status-error);
+  --color-status-info: var(--status-info);
+  --color-status-neutral: var(--status-neutral);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -48,76 +56,112 @@
   --radius-4xl: calc(var(--radius) * 2.2);
 }
 
+/* Motyw domyślny: B — Warm Apothecary (sklep klienta) */
 :root {
-  /* Paleta Systemu Aptecznego: teal-600 + slate */
-  --background: oklch(0.985 0.002 247);
-  --foreground: oklch(0.208 0.042 265.755);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.208 0.042 265.755);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.208 0.042 265.755);
-  --primary: oklch(0.6 0.118 184.704);
-  --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.968 0.007 247.896);
-  --secondary-foreground: oklch(0.279 0.041 260.031);
-  --muted: oklch(0.968 0.007 247.896);
-  --muted-foreground: oklch(0.554 0.046 257.417);
-  --accent: oklch(0.984 0.014 180.72);
-  --accent-foreground: oklch(0.511 0.096 186.391);
-  --destructive: oklch(0.586 0.253 17.585);
-  --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.929 0.013 255.508);
-  --input: oklch(0.929 0.013 255.508);
-  --ring: oklch(0.704 0.14 182.503);
-  --chart-1: oklch(0.6 0.118 184.704);
-  --chart-2: oklch(0.588 0.158 241.966);
-  --chart-3: oklch(0.696 0.17 162.48);
-  --chart-4: oklch(0.769 0.188 70.08);
-  --chart-5: oklch(0.446 0.043 257.281);
+  --background: #F4EFE6;
+  --foreground: #1E2A24;
+  --card: #FBF8F2;
+  --card-foreground: #1E2A24;
+  --popover: #FBF8F2;
+  --popover-foreground: #1E2A24;
+  --primary: #1F4D3A;
+  --primary-foreground: #FBF8F2;
+  --secondary: #E8DFCC;
+  --secondary-foreground: #1E2A24;
+  --muted: #E8DFCC;
+  --muted-foreground: #6E746C;
+  --accent: #C4582D;
+  --accent-foreground: #FFFFFF;
+  --destructive: #B3261E;
+  --destructive-foreground: #FFFFFF;
+  --border: #E0D8C8;
+  --input: #E0D8C8;
+  --ring: #1F4D3A;
+  --status-rx: #6B3FA0;
+  --status-success: #3F7D4E;
+  --status-warning: #C58B1B;
+  --status-error: #B3261E;
+  --status-info: #2D6B7E;
+  --status-neutral: #6E746C;
+  --chart-1: #1F4D3A;
+  --chart-2: #C4582D;
+  --chart-3: #3F7D4E;
+  --chart-4: #C58B1B;
+  --chart-5: #6B3FA0;
   --radius: 0.75rem;
-  --sidebar: oklch(1 0 0);
-  --sidebar-foreground: oklch(0.279 0.041 260.031);
-  --sidebar-primary: oklch(0.6 0.118 184.704);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.984 0.014 180.72);
-  --sidebar-accent-foreground: oklch(0.511 0.096 186.391);
-  --sidebar-border: oklch(0.929 0.013 255.508);
-  --sidebar-ring: oklch(0.704 0.14 182.503);
+  --sidebar: #FBF8F2;
+  --sidebar-foreground: #1E2A24;
+  --sidebar-primary: #1F4D3A;
+  --sidebar-primary-foreground: #FBF8F2;
+  --sidebar-accent: #E8DFCC;
+  --sidebar-accent-foreground: #1F4D3A;
+  --sidebar-border: #E0D8C8;
+  --sidebar-ring: #1F4D3A;
 }
 
-.dark {
-  --background: oklch(0.129 0.042 264.695);
-  --foreground: oklch(0.984 0.003 247.858);
-  --card: oklch(0.208 0.042 265.755);
-  --card-foreground: oklch(0.984 0.003 247.858);
-  --popover: oklch(0.208 0.042 265.755);
-  --popover-foreground: oklch(0.984 0.003 247.858);
-  --primary: oklch(0.704 0.14 182.503);
-  --primary-foreground: oklch(0.129 0.042 264.695);
-  --secondary: oklch(0.279 0.041 260.031);
-  --secondary-foreground: oklch(0.984 0.003 247.858);
-  --muted: oklch(0.279 0.041 260.031);
-  --muted-foreground: oklch(0.704 0.04 256.788);
-  --accent: oklch(0.279 0.041 260.031);
-  --accent-foreground: oklch(0.855 0.138 181.071);
-  --destructive: oklch(0.704 0.191 22.216);
-  --destructive-foreground: oklch(0.984 0.003 247.858);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.704 0.14 182.503);
-  --chart-1: oklch(0.704 0.14 182.503);
-  --chart-2: oklch(0.685 0.169 237.323);
-  --chart-3: oklch(0.765 0.177 163.223);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.704 0.04 256.788);
-  --sidebar: oklch(0.208 0.042 265.755);
-  --sidebar-foreground: oklch(0.984 0.003 247.858);
-  --sidebar-primary: oklch(0.704 0.14 182.503);
-  --sidebar-primary-foreground: oklch(0.129 0.042 264.695);
-  --sidebar-accent: oklch(0.279 0.041 260.031);
-  --sidebar-accent-foreground: oklch(0.855 0.138 181.071);
-  --sidebar-border: oklch(1 0 0 / 12%);
-  --sidebar-ring: oklch(0.704 0.14 182.503);
+/* Motyw panelu pracownika: A — Clinical Swiss */
+.theme-clinical {
+  --background: #F6F6F3;
+  --foreground: #111312;
+  --card: #FFFFFF;
+  --card-foreground: #111312;
+  --popover: #FFFFFF;
+  --popover-foreground: #111312;
+  --primary: #111312;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EFEFEB;
+  --secondary-foreground: #111312;
+  --muted: #EFEFEB;
+  --muted-foreground: #6B6F6C;
+  --accent: #0B5FFF;
+  --accent-foreground: #FFFFFF;
+  --destructive: #C62828;
+  --destructive-foreground: #FFFFFF;
+  --border: #DCDDD8;
+  --input: #DCDDD8;
+  --ring: #0B5FFF;
+  --status-rx: #C2185B;
+  --status-success: #1F7A4D;
+  --status-warning: #B7791F;
+  --status-error: #C62828;
+  --status-info: #0B5FFF;
+  --status-neutral: #6B6F6C;
+  --chart-1: #111312;
+  --chart-2: #0B5FFF;
+  --chart-3: #1F7A4D;
+  --chart-4: #B7791F;
+  --chart-5: #C2185B;
+  --radius: 0.25rem;
+  --sidebar: #FFFFFF;
+  --sidebar-foreground: #111312;
+  --sidebar-primary: #111312;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #111312;
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: #DCDDD8;
+  --sidebar-ring: #0B5FFF;
+}
+
+/* Clinical Swiss: bezramkowe statusy z kolorowym kwadracikiem ■ przed tekstem */
+.theme-clinical .status-badge {
+  background-color: transparent;
+  border-color: transparent;
+  border-width: 0;
+  border-radius: 0;
+  padding: 0;
+  font-weight: 500;
+}
+
+.theme-clinical .status-badge-indicator {
+  display: inline-block;
+  width: 0.4375rem;
+  height: 0.4375rem;
+  border-radius: 1px;
+}
+
+.theme-clinical .status-badge--sm .status-badge-indicator {
+  width: 0.375rem;
+  height: 0.375rem;
 }
 
 @layer base {
