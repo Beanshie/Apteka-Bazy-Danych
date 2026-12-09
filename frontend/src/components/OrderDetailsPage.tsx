@@ -534,13 +534,25 @@ export const OrderDetailsPage: React.FC = () => {
       <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-2xl font-bold text-foreground">
-              Zamówienie {zamowienie.id_zamowienia}
+            <h1
+              className={
+                isEmployee
+                  ? 'text-2xl font-bold text-foreground'
+                  : 'font-serif text-2xl sm:text-3xl font-semibold text-foreground'
+              }
+            >
+              Zamówienie{' '}
+              <span className={isEmployee ? 'font-mono tabular-nums' : 'tabular-nums'}>
+                {zamowienie.id_zamowienia}
+              </span>
             </h1>
             <OrderStatusBadge status={zamowienie.status_zamowienia} />
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Złożono: {formatDatePl(zamowienie.data_zamowienia)}
+            Złożono:{' '}
+            <span className={isEmployee ? 'font-mono tabular-nums' : undefined}>
+              {formatDatePl(zamowienie.data_zamowienia)}
+            </span>
           </p>
           {isEmployee && (
             <p className="text-sm text-foreground/80 mt-1.5">
@@ -563,10 +575,22 @@ export const OrderDetailsPage: React.FC = () => {
 
         <div className="flex flex-col sm:items-end gap-2.5">
           <div className="sm:text-right">
-            <span className="text-xs uppercase tracking-wider font-semibold text-muted-foreground">
+            <span
+              className={
+                isEmployee
+                  ? 'text-xs font-medium text-muted-foreground'
+                  : 'text-xs uppercase tracking-wider font-semibold text-muted-foreground'
+              }
+            >
               Kwota całkowita
             </span>
-            <p className="text-2xl font-bold text-primary tabular-nums">
+            <p
+              className={
+                isEmployee
+                  ? 'text-2xl font-mono font-semibold text-primary tabular-nums'
+                  : 'font-serif text-2xl font-semibold text-primary tabular-nums'
+              }
+            >
               {zl(zamowienie.suma_calkowita)}
             </p>
           </div>
@@ -682,7 +706,13 @@ export const OrderDetailsPage: React.FC = () => {
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <tr
+                className={
+                  isEmployee
+                    ? 'bg-muted border-b border-border text-xs font-medium text-muted-foreground'
+                    : 'bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground'
+                }
+              >
                 <th className="py-3.5 px-4 sm:px-6">Produkt</th>
                 <th className="py-3.5 px-4 sm:px-6">Recepta</th>
                 <th className="py-3.5 px-4 sm:px-6 text-center">Ilość</th>
@@ -728,13 +758,25 @@ export const OrderDetailsPage: React.FC = () => {
                         <RxBadge required={Boolean(prod?.wymaga_recepty)} />
                       )}
                     </td>
-                    <td className="py-4 px-4 sm:px-6 text-center font-medium text-foreground/80">
+                    <td
+                      className={`py-4 px-4 sm:px-6 text-center font-medium text-foreground/80 ${
+                        isEmployee ? 'font-mono tabular-nums' : 'tabular-nums'
+                      }`}
+                    >
                       {pozycja.ilosc} szt.
                     </td>
-                    <td className="py-4 px-4 sm:px-6 text-right text-muted-foreground whitespace-nowrap">
+                    <td
+                      className={`py-4 px-4 sm:px-6 text-right text-muted-foreground whitespace-nowrap ${
+                        isEmployee ? 'font-mono tabular-nums' : 'tabular-nums'
+                      }`}
+                    >
                       {zl(pozycja.cena_jednostkowa)}
                     </td>
-                    <td className="py-4 px-4 sm:px-6 text-right font-semibold text-card-foreground whitespace-nowrap">
+                    <td
+                      className={`py-4 px-4 sm:px-6 text-right font-semibold text-card-foreground whitespace-nowrap ${
+                        isEmployee ? 'font-mono tabular-nums' : 'tabular-nums'
+                      }`}
+                    >
                       {zl(wartosc)}
                     </td>
                   </tr>
@@ -749,7 +791,11 @@ export const OrderDetailsPage: React.FC = () => {
                 >
                   Razem do zapłaty:
                 </td>
-                <td className="py-4 px-4 sm:px-6 text-right text-lg font-bold text-primary whitespace-nowrap">
+                <td
+                  className={`py-4 px-4 sm:px-6 text-right text-lg font-bold text-primary whitespace-nowrap ${
+                    isEmployee ? 'font-mono tabular-nums' : 'font-serif tabular-nums'
+                  }`}
+                >
                   {zl(zamowienie.suma_calkowita)}
                 </td>
               </tr>

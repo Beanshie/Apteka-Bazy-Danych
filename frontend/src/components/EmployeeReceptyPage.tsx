@@ -309,7 +309,7 @@ export const EmployeeReceptyPage: React.FC = () => {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <tr className="bg-muted border-b border-border text-xs font-medium text-muted-foreground">
                   <th className="py-3.5 px-4 whitespace-nowrap">ID</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">Kod recepty</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">PESEL pacjenta</th>
@@ -330,13 +330,13 @@ export const EmployeeReceptyPage: React.FC = () => {
                       key={recepta.id_recepty}
                       className="hover:bg-muted/50"
                     >
-                      <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-xs text-muted-foreground whitespace-nowrap">
                         #{recepta.id_recepty}
                       </td>
-                      <td className="py-3.5 px-4 font-mono font-semibold text-card-foreground whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono tabular-nums font-semibold text-card-foreground whitespace-nowrap">
                         {recepta.kod_recepty}
                       </td>
-                      <td className="py-3.5 px-4 font-mono text-foreground/80 whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-foreground/80 whitespace-nowrap">
                         {recepta.pesel_pacjenta}
                       </td>
                       <td className="py-3.5 px-4">
@@ -350,7 +350,7 @@ export const EmployeeReceptyPage: React.FC = () => {
                             </p>
                           </div>
                         ) : (
-                          <span className="font-mono text-xs text-muted-foreground">
+                          <span className="font-mono tabular-nums text-xs text-muted-foreground">
                             Klient #{recepta.id_klienta}
                           </span>
                         )}
@@ -362,9 +362,13 @@ export const EmployeeReceptyPage: React.FC = () => {
                               <Link
                                 key={orderId}
                                 to={`/zamowienia/${orderId}`}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-xs font-semibold text-primary hover:bg-accent hover:border-primary/30 transition-all"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm border border-foreground/80 bg-card hover:bg-muted text-xs font-medium text-foreground transition-colors"
                               >
-                                Zamówienie {orderId} →
+                                Zamówienie{' '}
+                                <span className="font-mono tabular-nums">
+                                  {orderId}
+                                </span>{' '}
+                                →
                               </Link>
                             ))}
                           </div>
@@ -384,7 +388,7 @@ export const EmployeeReceptyPage: React.FC = () => {
                               onClick={() =>
                                 handleStatusChange(recepta, 'ZWERYFIKOWANA')
                               }
-                              className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-primary-foreground text-xs font-semibold transition-all"
+                              className="px-3 py-1.5 rounded-sm bg-status-success hover:bg-status-success/90 disabled:opacity-40 text-white text-xs font-medium transition-colors"
                             >
                               {busy ? 'Zapisywanie...' : 'Zweryfikuj'}
                             </button>
@@ -395,7 +399,7 @@ export const EmployeeReceptyPage: React.FC = () => {
                                 setRejectReason('');
                                 setRejectTarget(recepta);
                               }}
-                              className="ml-3 px-2.5 py-1.5 rounded-lg border border-destructive/30 bg-card hover:bg-destructive/10 disabled:opacity-40 text-destructive text-xs font-semibold transition-all"
+                              className="ml-2 px-2.5 py-1.5 rounded-sm border border-destructive/60 bg-card hover:bg-destructive/10 disabled:opacity-40 text-destructive text-xs font-medium transition-colors"
                             >
                               Odrzuć
                             </button>
@@ -408,7 +412,7 @@ export const EmployeeReceptyPage: React.FC = () => {
                               onClick={() =>
                                 handleStatusChange(recepta, 'ZREALIZOWANA')
                               }
-                              className="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 disabled:opacity-40 text-primary-foreground text-xs font-semibold transition-all"
+                              className="px-3 py-1.5 rounded-sm bg-primary hover:bg-primary/90 disabled:opacity-40 text-primary-foreground text-xs font-medium transition-colors"
                             >
                               {busy ? 'Zapisywanie...' : 'Zrealizuj'}
                             </button>
@@ -419,7 +423,7 @@ export const EmployeeReceptyPage: React.FC = () => {
                                 setRejectReason('');
                                 setRejectTarget(recepta);
                               }}
-                              className="ml-3 px-2.5 py-1.5 rounded-lg border border-destructive/30 bg-card hover:bg-destructive/10 disabled:opacity-40 text-destructive text-xs font-semibold transition-all"
+                              className="ml-2 px-2.5 py-1.5 rounded-sm border border-destructive/60 bg-card hover:bg-destructive/10 disabled:opacity-40 text-destructive text-xs font-medium transition-colors"
                             >
                               Odrzuć
                             </button>

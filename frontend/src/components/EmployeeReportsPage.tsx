@@ -357,7 +357,7 @@ export const EmployeeReportsPage: React.FC = () => {
           <div
             role="group"
             aria-label="Zakres dat raportu"
-            className="inline-flex flex-wrap items-center rounded-xl bg-muted p-1 gap-0.5"
+            className="inline-flex flex-wrap items-center rounded-sm bg-muted p-1 gap-0.5"
           >
             {DATE_RANGE_OPTIONS.map((opt) => {
               const active = dateRange === opt.key;
@@ -366,9 +366,9 @@ export const EmployeeReportsPage: React.FC = () => {
                   key={opt.key}
                   type="button"
                   onClick={() => setDateRange(opt.key)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap ${
+                  className={`px-3 py-1.5 rounded-sm text-xs font-medium transition-colors whitespace-nowrap ${
                     active
-                      ? 'bg-card text-primary shadow-xs'
+                      ? 'bg-primary text-primary-foreground'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -382,7 +382,7 @@ export const EmployeeReportsPage: React.FC = () => {
             type="button"
             onClick={handleExportCsv}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-card hover:bg-muted/50 disabled:opacity-50 text-foreground/80 text-xs font-semibold shadow-xs transition-all whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-sm border border-foreground/80 bg-card hover:bg-muted disabled:opacity-50 text-foreground text-xs font-medium transition-colors whitespace-nowrap"
           >
             Eksportuj CSV
           </button>
@@ -413,37 +413,40 @@ export const EmployeeReportsPage: React.FC = () => {
         <>
           {/* Sekcja 1: Karty KPI */}
           <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-5 space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="bg-card rounded-sm border border-border p-5 space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">
                 Łączny przychód
               </p>
-              <p className="text-2xl font-bold text-primary tabular-nums">
+              <p className="text-2xl font-mono font-semibold text-foreground tabular-nums">
                 {zl(kpi.totalRevenue)}
               </p>
               <p className="text-xs text-muted-foreground">
-                Opłacone zamówienia: {kpi.paidOrdersCount}
+                Opłacone zamówienia:{' '}
+                <span className="font-mono tabular-nums">{kpi.paidOrdersCount}</span>
               </p>
             </div>
 
-            <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-5 space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="bg-card rounded-sm border border-border p-5 space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">
                 Liczba zamówień
               </p>
-              <p className="text-2xl font-bold text-card-foreground tabular-nums">
+              <p className="text-2xl font-mono font-semibold text-card-foreground tabular-nums">
                 {kpi.totalOrders}
               </p>
               <p className="text-xs text-muted-foreground">
-                W toku: {kpi.inProgressOrders} • Zrealizowane:{' '}
-                {kpi.completedOrders}
+                W toku:{' '}
+                <span className="font-mono tabular-nums">{kpi.inProgressOrders}</span>{' '}
+                • Zrealizowane:{' '}
+                <span className="font-mono tabular-nums">{kpi.completedOrders}</span>
               </p>
             </div>
 
-            <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-5 space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="bg-card rounded-sm border border-border p-5 space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">
                 Produkty do uzupełnienia
               </p>
               <p
-                className={`text-2xl font-bold tabular-nums ${
+                className={`text-2xl font-mono font-semibold tabular-nums ${
                   kpi.lowStockCount === 0
                     ? STATUS_VARIANT_STYLES.success.text
                     : kpi.outOfStockCount > 0
@@ -454,36 +457,45 @@ export const EmployeeReportsPage: React.FC = () => {
                 {kpi.lowStockCount}
               </p>
               <p className="text-xs text-muted-foreground">
-                {kpi.lowStockCount === 0
-                  ? 'Wszystkie produkty dostępne'
-                  : `Stan < 10 szt. (brak na stanie: ${kpi.outOfStockCount})`}
+                {kpi.lowStockCount === 0 ? (
+                  'Wszystkie produkty dostępne'
+                ) : (
+                  <>
+                    Stan &lt; 10 szt. (brak na stanie:{' '}
+                    <span className="font-mono tabular-nums">
+                      {kpi.outOfStockCount}
+                    </span>
+                    )
+                  </>
+                )}
               </p>
             </div>
 
-            <div className="bg-card rounded-2xl shadow-sm border border-border/80 p-5 space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <div className="bg-card rounded-sm border border-border p-5 space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">
                 Recepty do weryfikacji
               </p>
               <p
-                className={`text-2xl font-bold tabular-nums ${STATUS_VARIANT_STYLES.info.text}`}
+                className={`text-2xl font-mono font-semibold tabular-nums ${STATUS_VARIANT_STYLES.info.text}`}
               >
                 {kpi.pendingRecepty}
               </p>
               <p className="text-xs text-muted-foreground">
-                Oczekujące na weryfikację • łącznie: {kpi.totalRecepty}
+                Oczekujące na weryfikację • łącznie:{' '}
+                <span className="font-mono tabular-nums">{kpi.totalRecepty}</span>
               </p>
             </div>
           </section>
 
           {/* Sekcja 2: Przychód i liczba zamówień wg statusu (jedyna sekcja z paskiem postępu) */}
-          <section className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
+          <section className="bg-card rounded-sm border border-border overflow-hidden">
             <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between">
-              <h3 className="text-base font-bold text-card-foreground">
+              <h3 className="text-base font-semibold text-card-foreground">
                 Przychód i liczba zamówień wg statusu
               </h3>
               <Link
                 to="/panel/zamowienia"
-                className="text-xs font-semibold text-primary hover:underline"
+                className="text-xs font-medium text-accent hover:underline"
               >
                 Zamówienia →
               </Link>
@@ -492,7 +504,7 @@ export const EmployeeReportsPage: React.FC = () => {
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  <tr className="bg-muted border-b border-border text-xs font-medium text-muted-foreground">
                     <th className="py-3 px-6">Status</th>
                     <th className="py-3 px-6 text-right">Liczba zamówień</th>
                     <th className="py-3 px-6 text-right">Łączna wartość</th>
@@ -505,21 +517,21 @@ export const EmployeeReportsPage: React.FC = () => {
                       <td className="py-3.5 px-6 whitespace-nowrap">
                         <OrderStatusBadge status={row.status} />
                       </td>
-                      <td className="py-3.5 px-6 text-right font-medium text-card-foreground tabular-nums">
+                      <td className="py-3.5 px-6 text-right font-mono font-medium text-card-foreground tabular-nums">
                         {row.count}
                       </td>
-                      <td className="py-3.5 px-6 text-right font-semibold text-card-foreground tabular-nums whitespace-nowrap">
+                      <td className="py-3.5 px-6 text-right font-mono font-semibold text-card-foreground tabular-nums whitespace-nowrap">
                         {zl(row.sum)}
                       </td>
                       <td className="py-3.5 px-6">
                         <div className="flex items-center gap-3">
-                          <div className="flex-1 h-2 bg-muted rounded-full overflow-hidden">
+                          <div className="flex-1 h-1.5 bg-muted rounded-none overflow-hidden">
                             <div
-                              className="h-full bg-primary rounded-full"
+                              className="h-full bg-primary"
                               style={{ width: `${row.share.toFixed(1)}%` }}
                             />
                           </div>
-                          <span className="text-xs font-medium text-muted-foreground tabular-nums w-12 text-right">
+                          <span className="text-xs font-mono font-medium text-muted-foreground tabular-nums w-12 text-right">
                             {row.share.toFixed(1)}%
                           </span>
                         </div>
@@ -533,14 +545,14 @@ export const EmployeeReportsPage: React.FC = () => {
 
           {/* Sekcja 3: Alert niskiego stanu magazynowego — renderowany wyłącznie gdy są braki */}
           {lowStockProducts.length > 0 && (
-            <section className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
+            <section className="bg-card rounded-sm border border-border overflow-hidden">
               <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between">
-                <h3 className="text-base font-bold text-card-foreground">
+                <h3 className="text-base font-semibold text-card-foreground">
                   Alert niskiego stanu magazynowego (&lt; 10 szt.)
                 </h3>
                 <Link
                   to="/panel/produkty"
-                  className="text-xs font-semibold text-primary hover:underline"
+                  className="text-xs font-medium text-accent hover:underline"
                 >
                   Produkty →
                 </Link>
@@ -549,7 +561,7 @@ export const EmployeeReportsPage: React.FC = () => {
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse">
                   <thead>
-                    <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <tr className="bg-muted border-b border-border text-xs font-medium text-muted-foreground">
                       <th className="py-3 px-6">ID</th>
                       <th className="py-3 px-6">Nazwa produktu</th>
                       <th className="py-3 px-6">Kategoria</th>
@@ -565,7 +577,7 @@ export const EmployeeReportsPage: React.FC = () => {
                           key={p.id_produktu}
                           className="hover:bg-muted/50"
                         >
-                          <td className="py-3.5 px-6 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                          <td className="py-3.5 px-6 font-mono tabular-nums text-xs text-muted-foreground whitespace-nowrap">
                             #{p.id_produktu}
                           </td>
                           <td className="py-3.5 px-6 font-semibold text-card-foreground">
@@ -575,9 +587,13 @@ export const EmployeeReportsPage: React.FC = () => {
                             {kat ? kat.nazwa_kategorii : `#${p.id_kategorii}`}
                           </td>
                           <td className="py-3.5 px-6 whitespace-nowrap">
-                            <StockBadge qty={p.stan_magazynowy ?? 0} compact />
+                            <StockBadge
+                              qty={p.stan_magazynowy ?? 0}
+                              compact
+                              className="font-mono tabular-nums"
+                            />
                           </td>
-                          <td className="py-3.5 px-6 text-right font-medium text-card-foreground tabular-nums whitespace-nowrap">
+                          <td className="py-3.5 px-6 text-right font-mono font-medium text-card-foreground tabular-nums whitespace-nowrap">
                             {zl(Number(p.cena))}
                           </td>
                         </tr>
@@ -592,14 +608,14 @@ export const EmployeeReportsPage: React.FC = () => {
           {/* Sekcja 4 i 5: Top Klienci + Podsumowanie recept i płatności */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             {/* Sekcja 4: Top Klienci */}
-            <section className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
+            <section className="bg-card rounded-sm border border-border overflow-hidden">
               <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between">
-                <h3 className="text-base font-bold text-card-foreground">
+                <h3 className="text-base font-semibold text-card-foreground">
                   Top klienci wg wartości zamówień
                 </h3>
                 <Link
                   to="/panel/klienci"
-                  className="text-xs font-semibold text-primary hover:underline"
+                  className="text-xs font-medium text-accent hover:underline"
                 >
                   Klienci →
                 </Link>
@@ -613,7 +629,7 @@ export const EmployeeReportsPage: React.FC = () => {
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      <tr className="bg-muted border-b border-border text-xs font-medium text-muted-foreground">
                         <th className="py-3 px-5">Klient</th>
                         <th className="py-3 px-5 text-right">Zamówienia</th>
                         <th className="py-3 px-5 text-right">Łączna kwota</th>
@@ -636,15 +652,15 @@ export const EmployeeReportsPage: React.FC = () => {
                                 </p>
                               </div>
                             ) : (
-                              <span className="font-mono text-xs text-muted-foreground">
+                              <span className="font-mono tabular-nums text-xs text-muted-foreground">
                                 Klient #{row.idKlienta}
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 px-5 text-right font-medium text-foreground/80 tabular-nums">
+                          <td className="py-3.5 px-5 text-right font-mono font-medium text-foreground/80 tabular-nums">
                             {row.count}
                           </td>
-                          <td className="py-3.5 px-5 text-right font-bold text-primary tabular-nums whitespace-nowrap">
+                          <td className="py-3.5 px-5 text-right font-mono font-semibold text-foreground tabular-nums whitespace-nowrap">
                             {zl(row.total)}
                           </td>
                         </tr>
@@ -657,14 +673,14 @@ export const EmployeeReportsPage: React.FC = () => {
 
             {/* Sekcja 5: Podsumowanie recept i płatności (bez zbędnych pasków postępu) */}
             <div className="space-y-6">
-              <section className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
+              <section className="bg-card rounded-sm border border-border overflow-hidden">
                 <div className="px-6 py-4 border-b border-border/60 flex items-center justify-between">
-                  <h3 className="text-base font-bold text-card-foreground">
+                  <h3 className="text-base font-semibold text-card-foreground">
                     Podsumowanie recept wg statusu
                   </h3>
                   <Link
                     to="/panel/recepty"
-                    className="text-xs font-semibold text-primary hover:underline"
+                    className="text-xs font-medium text-accent hover:underline"
                   >
                     Recepty →
                   </Link>
@@ -677,7 +693,7 @@ export const EmployeeReportsPage: React.FC = () => {
                       className="px-6 py-3 flex items-center justify-between gap-4 text-sm"
                     >
                       <ReceptaStatusBadge status={row.status} />
-                      <div className="flex items-center gap-3 tabular-nums">
+                      <div className="flex items-center gap-3 font-mono tabular-nums">
                         <span className="font-semibold text-card-foreground">
                           {row.count}
                         </span>
@@ -690,9 +706,9 @@ export const EmployeeReportsPage: React.FC = () => {
                 </ul>
               </section>
 
-              <section className="bg-card rounded-2xl shadow-sm border border-border/80 overflow-hidden">
+              <section className="bg-card rounded-sm border border-border overflow-hidden">
                 <div className="px-6 py-4 border-b border-border/60">
-                  <h3 className="text-base font-bold text-card-foreground">
+                  <h3 className="text-base font-semibold text-card-foreground">
                     Podsumowanie płatności wg statusu
                   </h3>
                 </div>
@@ -704,7 +720,7 @@ export const EmployeeReportsPage: React.FC = () => {
                       className="px-6 py-3 flex items-center justify-between gap-4 text-sm"
                     >
                       <PlatnoscStatusBadge status={row.status} />
-                      <div className="flex items-center gap-4 tabular-nums">
+                      <div className="flex items-center gap-4 font-mono tabular-nums">
                         <span className="text-xs text-muted-foreground">
                           {row.count} ({row.share.toFixed(0)}%)
                         </span>

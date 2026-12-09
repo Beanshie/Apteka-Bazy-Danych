@@ -528,7 +528,7 @@ export const EmployeeProductsPage: React.FC = () => {
         <button
           type="button"
           onClick={openCreateForm}
-          className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-sm rounded-xl shadow-sm shadow-primary/20 transition-all"
+          className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary hover:bg-primary/90 text-primary-foreground font-medium text-sm rounded-sm transition-colors"
         >
           + Dodaj produkt
         </button>
@@ -633,7 +633,7 @@ export const EmployeeProductsPage: React.FC = () => {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <tr className="bg-muted border-b border-border text-xs font-medium text-muted-foreground">
                   <th className="py-3.5 px-4">ID</th>
                   <th className="py-3.5 px-4">Nazwa produktu</th>
                   <th className="py-3.5 px-4">Kategoria</th>
@@ -655,7 +655,7 @@ export const EmployeeProductsPage: React.FC = () => {
                       key={produkt.id_produktu}
                       className="hover:bg-muted/50"
                     >
-                      <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-xs text-muted-foreground whitespace-nowrap">
                         #{produkt.id_produktu}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-card-foreground">
@@ -667,11 +667,15 @@ export const EmployeeProductsPage: React.FC = () => {
                       <td className="py-3.5 px-4 text-muted-foreground">
                         {dost ? dost.nazwa_firmy : `#${produkt.id_dostawcy}`}
                       </td>
-                      <td className="py-3.5 px-4 text-right font-medium text-card-foreground whitespace-nowrap">
+                      <td className="py-3.5 px-4 text-right font-mono tabular-nums font-medium text-card-foreground whitespace-nowrap">
                         {zl(Number(produkt.cena))}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <StockBadge qty={produkt.stan_magazynowy ?? 0} compact />
+                        <StockBadge
+                          qty={produkt.stan_magazynowy ?? 0}
+                          compact
+                          className="font-mono tabular-nums"
+                        />
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <RxBadge
@@ -684,7 +688,7 @@ export const EmployeeProductsPage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => openEditForm(produkt)}
-                            className="px-2.5 py-1.5 rounded-lg border border-border hover:bg-muted text-foreground/80 text-xs font-semibold transition-all"
+                            className="px-2.5 py-1.5 rounded-sm border border-foreground/80 bg-card hover:bg-muted text-foreground text-xs font-medium transition-colors"
                           >
                             Edytuj
                           </button>
@@ -692,7 +696,7 @@ export const EmployeeProductsPage: React.FC = () => {
                             type="button"
                             disabled={isDeleting}
                             onClick={() => setDeleteTarget(produkt)}
-                            className="px-2.5 py-1.5 rounded-lg border border-destructive/30 bg-destructive/10 hover:bg-destructive/15 disabled:opacity-40 text-destructive text-xs font-semibold transition-all"
+                            className="px-2.5 py-1.5 rounded-sm border border-destructive/60 bg-card hover:bg-destructive/10 disabled:opacity-40 text-destructive text-xs font-medium transition-colors"
                           >
                             {isDeleting ? '...' : 'Usuń'}
                           </button>

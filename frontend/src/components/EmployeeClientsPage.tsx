@@ -173,7 +173,7 @@ export const EmployeeClientsPage: React.FC = () => {
                 <SheetDescription className="text-xs text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-0.5">
                   <span>{selectedKlient.email}</span>
                   {selectedKlient.telefon && (
-                    <span className="tabular-nums">
+                    <span className="font-mono tabular-nums">
                       tel. {formatPhonePl(selectedKlient.telefon)}
                     </span>
                   )}
@@ -212,16 +212,20 @@ export const EmployeeClientsPage: React.FC = () => {
                                 <Link
                                   to={`/zamowienia/${z.id_zamowienia}`}
                                   onClick={closeClientSheet}
-                                  className="font-sans font-medium text-primary hover:underline"
+                                  className="font-medium text-accent hover:underline"
                                 >
-                                  Zamówienie {z.id_zamowienia} →
+                                  Zamówienie{' '}
+                                  <span className="font-mono tabular-nums">
+                                    {z.id_zamowienia}
+                                  </span>{' '}
+                                  →
                                 </Link>
-                                <span className="font-semibold text-card-foreground tabular-nums whitespace-nowrap">
+                                <span className="font-mono tabular-nums font-semibold text-card-foreground whitespace-nowrap">
                                   {zl(Number(z.suma_calkowita))}
                                 </span>
                               </div>
                               <div className="flex items-center justify-between gap-2">
-                                <span className="text-muted-foreground tabular-nums">
+                                <span className="font-mono tabular-nums text-muted-foreground">
                                   {formatDateShortPl(z.data_zamowienia)}
                                 </span>
                                 <OrderStatusBadge status={z.status_zamowienia} />
@@ -288,12 +292,15 @@ export const EmployeeClientsPage: React.FC = () => {
                               <div className="space-y-0.5">
                                 <p className="text-muted-foreground">
                                   Kod:{' '}
-                                  <span className="font-mono font-semibold text-card-foreground">
+                                  <span className="font-mono tabular-nums font-semibold text-card-foreground">
                                     {r.kod_recepty}
                                   </span>
                                 </p>
-                                <p className="text-muted-foreground tabular-nums">
-                                  PESEL: {r.pesel_pacjenta}
+                                <p className="text-muted-foreground">
+                                  PESEL:{' '}
+                                  <span className="font-mono tabular-nums">
+                                    {r.pesel_pacjenta}
+                                  </span>
                                 </p>
                               </div>
                               <ReceptaStatusBadge status={r.status_recepty} />
@@ -362,7 +369,7 @@ export const EmployeeClientsPage: React.FC = () => {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <tr className="bg-muted border-b border-border text-xs font-medium text-muted-foreground">
                   <th className="py-3.5 px-4 whitespace-nowrap">ID</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">
                     Imię i nazwisko
@@ -386,7 +393,7 @@ export const EmployeeClientsPage: React.FC = () => {
                       onClick={() => openClientSheet(klient)}
                       className="hover:bg-muted/50 transition-colors cursor-pointer"
                     >
-                      <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-xs text-muted-foreground whitespace-nowrap">
                         #{klient.id_klienta}
                       </td>
                       <td className="py-3.5 px-4 font-semibold text-card-foreground whitespace-nowrap">
@@ -395,7 +402,7 @@ export const EmployeeClientsPage: React.FC = () => {
                       <td className="py-3.5 px-4 text-muted-foreground whitespace-nowrap">
                         {klient.email}
                       </td>
-                      <td className="py-3.5 px-4 text-muted-foreground tabular-nums whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-xs text-muted-foreground whitespace-nowrap">
                         {klient.telefon ? (
                           formatPhonePl(klient.telefon)
                         ) : (
@@ -404,7 +411,7 @@ export const EmployeeClientsPage: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         {ordersCount > 0 ? (
-                          <span className="font-medium text-foreground">
+                          <span className="font-mono tabular-nums text-xs font-medium text-foreground">
                             {formatOrderCount(ordersCount)}
                           </span>
                         ) : (
@@ -418,7 +425,7 @@ export const EmployeeClientsPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openClientSheet(klient)}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border text-xs font-semibold text-primary hover:bg-accent hover:border-primary/30 transition-all"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-foreground/80 bg-card hover:bg-muted text-xs font-medium text-foreground transition-colors"
                         >
                           Szczegóły →
                         </button>

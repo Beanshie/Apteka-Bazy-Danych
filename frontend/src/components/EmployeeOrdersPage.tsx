@@ -223,7 +223,7 @@ export const EmployeeOrdersPage: React.FC = () => {
           ) : (
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-muted border-b border-border text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <tr className="bg-muted border-b border-border text-xs font-medium text-muted-foreground">
                   <th className="py-3.5 px-4 whitespace-nowrap">Nr zamówienia</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">Klient</th>
                   <th className="py-3.5 px-4 whitespace-nowrap">Data</th>
@@ -257,7 +257,7 @@ export const EmployeeOrdersPage: React.FC = () => {
                       }
                       className="hover:bg-muted/50 transition-colors cursor-pointer"
                     >
-                      <td className="py-3.5 px-4 font-mono font-semibold text-card-foreground whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono tabular-nums font-semibold text-card-foreground whitespace-nowrap">
                         <div className="inline-flex items-center gap-2">
                           <span>{zamowienie.id_zamowienia}</span>
                           {hasRx && (
@@ -280,15 +280,15 @@ export const EmployeeOrdersPage: React.FC = () => {
                             {klient.imie} {klient.nazwisko}
                           </span>
                         ) : (
-                          <span className="font-mono text-xs text-muted-foreground">
+                          <span className="font-mono tabular-nums text-xs text-muted-foreground">
                             Klient #{zamowienie.id_klienta}
                           </span>
                         )}
                       </td>
-                      <td className="py-3.5 px-4 text-xs text-muted-foreground whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono tabular-nums text-xs text-muted-foreground whitespace-nowrap">
                         {formatDateCompactPl(zamowienie.data_zamowienia)}
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-card-foreground whitespace-nowrap">
+                      <td className="py-3.5 px-4 font-mono tabular-nums font-semibold text-card-foreground whitespace-nowrap">
                         {zl(zamowienie.suma_calkowita)}
                       </td>
                       <td className="py-3.5 px-4 whitespace-nowrap">
@@ -303,7 +303,7 @@ export const EmployeeOrdersPage: React.FC = () => {
                       >
                         <Link
                           to={`/zamowienia/${zamowienie.id_zamowienia}`}
-                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-border text-xs font-semibold text-primary hover:bg-accent hover:border-primary/30 transition-all"
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-sm border border-foreground/80 bg-card hover:bg-muted text-xs font-medium text-foreground transition-colors"
                         >
                           Szczegóły →
                         </Link>
