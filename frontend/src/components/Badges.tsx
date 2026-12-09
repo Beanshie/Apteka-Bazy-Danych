@@ -36,34 +36,34 @@ export const STATUS_VARIANT_STYLES: Record<
   { container: string; dot: string; text: string }
 > = {
   success: {
-    container: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    dot: 'bg-emerald-500',
-    text: 'text-emerald-600',
+    container: 'bg-status-success/12 text-status-success border-status-success/25',
+    dot: 'bg-status-success',
+    text: 'text-status-success',
   },
   warning: {
-    container: 'bg-amber-50 text-amber-700 border-amber-200',
-    dot: 'bg-amber-500',
-    text: 'text-amber-600',
+    container: 'bg-status-warning/14 text-status-warning border-status-warning/30',
+    dot: 'bg-status-warning',
+    text: 'text-status-warning',
   },
   info: {
-    container: 'bg-sky-50 text-sky-700 border-sky-200',
-    dot: 'bg-sky-500',
-    text: 'text-sky-700',
+    container: 'bg-status-info/12 text-status-info border-status-info/25',
+    dot: 'bg-status-info',
+    text: 'text-status-info',
   },
   purple: {
-    container: 'bg-purple-50 text-purple-700 border-purple-200',
-    dot: 'bg-purple-500',
-    text: 'text-purple-700',
+    container: 'bg-status-rx/12 text-status-rx border-status-rx/25',
+    dot: 'bg-status-rx',
+    text: 'text-status-rx',
   },
   destructive: {
-    container: 'bg-destructive/10 text-destructive border-destructive/25',
-    dot: 'bg-destructive',
-    text: 'text-destructive',
+    container: 'bg-status-error/12 text-status-error border-status-error/25',
+    dot: 'bg-status-error',
+    text: 'text-status-error',
   },
   neutral: {
-    container: 'bg-muted text-muted-foreground border-border',
-    dot: 'bg-muted-foreground',
-    text: 'text-muted-foreground',
+    container: 'bg-status-neutral/12 text-status-neutral border-status-neutral/25',
+    dot: 'bg-status-neutral',
+    text: 'text-status-neutral',
   },
 };
 
@@ -87,20 +87,28 @@ export const StatusBadge = ({
   const visual = STATUS_VARIANT_STYLES[variant];
   const sizeClass =
     size === 'sm'
-      ? 'px-1.5 py-0.5 rounded text-[11px] leading-none'
-      : 'px-2.5 py-1 rounded-md text-xs';
+      ? 'status-badge--sm px-2 py-0.5 text-[11px] leading-none'
+      : 'px-2.5 py-0.5 text-xs';
 
   return (
     <span
       title={title}
+      data-status-variant={variant}
       className={cn(
-        'inline-flex items-center gap-1.5 font-semibold border whitespace-nowrap',
+        'status-badge inline-flex items-center gap-1.5 rounded-full font-medium border whitespace-nowrap',
         sizeClass,
         visual.container,
         className,
       )}
     >
-      {dot && <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', visual.dot)} />}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'status-badge-indicator w-1.5 h-1.5 rounded-full shrink-0',
+          dot ? 'inline-block' : 'hidden',
+          visual.dot,
+        )}
+      />
       {children}
     </span>
   );
@@ -128,7 +136,7 @@ export const RxBadge = ({
     {required
       ? compact
         ? 'Rx'
-        : 'Rx - Wymagana'
+        : 'Rx — wymagana'
       : compact
         ? 'OTC'
         : 'Bez recepty (OTC)'}
@@ -139,10 +147,12 @@ export const StockBadge = ({
   qty,
   showExactCount = false,
   compact = false,
+  className,
 }: {
   qty: number;
   showExactCount?: boolean;
   compact?: boolean;
+  className?: string;
 }) => {
   const variant: StatusBadgeVariant =
     qty <= 0 ? 'destructive' : qty < 10 ? 'warning' : 'success';
@@ -164,7 +174,7 @@ export const StockBadge = ({
           : 'Dostępny';
 
   return (
-    <StatusBadge variant={variant} dot className="font-medium">
+    <StatusBadge variant={variant} dot className={cn('font-medium', className)}>
       {label}
     </StatusBadge>
   );
