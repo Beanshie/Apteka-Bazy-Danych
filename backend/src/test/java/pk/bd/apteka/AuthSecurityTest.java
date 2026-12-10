@@ -85,6 +85,9 @@ class AuthSecurityTest {
       var failedMe = send(client, "GET", "/auth/me", cookie, null, null);
       assertEquals(500, failedMe.statusCode());
       assertEquals("", failedMe.body());
+      var failedResource = send(client, "GET", "/klienci", cookie, null, null);
+      assertEquals(500, failedResource.statusCode());
+      assertEquals("", failedResource.body());
       doReturn(user).when(service).currentUser(any());
       assertEquals(200, send(client, "GET", "/auth/me", cookie, null, null).statusCode());
       var context = (org.apache.catalina.Context) ((TomcatWebServer) application.getWebServer())

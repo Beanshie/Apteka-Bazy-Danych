@@ -11,6 +11,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.server.ResponseStatusException;
 
 /** Checks every endpoint's local error handling, including read and list operations. */
@@ -36,14 +37,18 @@ class ControllerErrorHandlingTest {
             invocation -> {
               throw error;
             });
-    return Class.forName("pk.bd.apteka.controller." + resource + "Controller")
-        .getConstructor(serviceType)
-        .newInstance(service);
+    Class<?> controller = Class.forName("pk.bd.apteka.controller." + resource + "Controller");
+    if (java.util.Set.of("Klient", "AdresKlienta", "Recepta", "Zamowienie", "SzczegolZamowienia", "Platnosc").contains(resource)) {
+      return controller.getConstructor(serviceType, pk.bd.apteka.security.CurrentActor.class)
+          .newInstance(service, pk.bd.apteka.TestActors.currentAdmin());
+    }
+    return controller.getConstructor(serviceType).newInstance(service);
   }
 
   private Method[] endpoints(Object controller) {
     return Arrays.stream(controller.getClass().getDeclaredMethods())
         .filter(method -> method.getReturnType() == ResponseEntity.class)
+        .filter(method -> !method.isAnnotationPresent(ExceptionHandler.class))
         .toArray(Method[]::new);
   }
 

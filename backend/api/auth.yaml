@@ -3,8 +3,8 @@ info:
   title: API Apteki — Uwierzytelnianie
   version: 2.0.0
   description: >-
-    Sesje klientów i pracowników w pamięci aplikacji. Istniejące zasoby zachowują
-    dotychczasowe reguły dostępu. Przeglądarka przesyła ciasteczko JSESSIONID.
+    Sesje klientów i pracowników w pamięci aplikacji. Dostęp do zasobów zależy od
+    roli i właściciela rekordu; role są odświeżane przed każdym chronionym żądaniem. Przeglądarka przesyła ciasteczko JSESSIONID.
     Pobierz token CSRF przed logowaniem oraz ponownie po logowaniu lub wylogowaniu.
 servers:
   - url: /api/v1
@@ -65,7 +65,7 @@ paths:
       summary: Bieżący użytkownik
       description: >-
         Odczytuje aktualne dane konta. Usunięte konto lub nieaktywny pracownik
-        unieważnia sesję i zwraca 401.
+        unieważnia sesję i zwraca 401 również na innych chronionych endpointach.
       security:
         - sessionCookie: []
       responses:
@@ -122,7 +122,8 @@ components:
           type: string
           minLength: 1
           maxLength: 100
-          description: Email klienta (do 100 znaków) albo login pracownika (do 50 znaków).
+          format: email
+          description: Adres email klienta albo pracownika.
         haslo:
           type: string
           format: password
@@ -142,6 +143,7 @@ components:
           $ref: '#/components/schemas/TypKonta'
         identyfikator:
           type: string
+          format: email
         imie:
           type: string
         nazwisko:
