@@ -7,7 +7,6 @@ import java.sql.Timestamp;
 import java.time.ZoneOffset;
 import java.util.*;
 
-import org.jspecify.annotations.NonNull;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
@@ -22,15 +21,25 @@ import pk.bd.apteka.security.ResourceAccess;
 @Service
 public class PlatnoscService {
 
+    private static final BeanPropertyRowMapper<Platnosc> PAYMENT_MAPPER =
+            new BeanPropertyRowMapper<>(Platnosc.class) {
+                @Override
+                protected Object getColumnValue(ResultSet rs, int index, PropertyDescriptor property)
+                        throws SQLException {
+                    if ("dataPlatnosci".equals(property.getName())) {
+                        var timestamp = rs.getTimestamp(index);
+                        return timestamp == null ? null : timestamp.toLocalDateTime().atOffset(ZoneOffset.UTC);
+                    }
+                    return super.getColumnValue(rs, index, property);
+                }
+            };
+
     private final NamedParameterJdbcTemplate jdbc;
     private final ResourceAccess access;
 
-    private final ZamowienieService zamowienie;
-
-    public PlatnoscService(NamedParameterJdbcTemplate jdbc, ZamowienieService zamowienie) {
+    public PlatnoscService(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
         this.access = new ResourceAccess(jdbc);
-        this.zamowienie = zamowienie;
     }
 
     public Platnosc get(Integer id, SecurityActor actor) {
@@ -40,18 +49,7 @@ public class PlatnoscService {
                     "SELECT id_platnosci,id_zamowienia,metoda_platnosci,status_platnosci,data_platnosci"
                             + " FROM Platnosc WHERE id_platnosci=:id"
                             + (actor.client() ? " AND EXISTS (SELECT 1 FROM Zamowienie z WHERE z.id_zamowienia=Platnosc.id_zamowienia AND z.id_klienta=:_actor_id)" : ""),
-                    ResourceAccess.parameters(actor).addValue("id", id),
-                    new BeanPropertyRowMapper<>(Platnosc.class) {
-                        @Override
-                        protected Object getColumnValue(ResultSet rs, int index, PropertyDescriptor property)
-                                throws SQLException {
-                            if ("dataPlatnosci".equals(property.getName())) {
-                                var timestamp = rs.getTimestamp(index);
-                                return timestamp == null ? null : timestamp.toLocalDateTime().atOffset(ZoneOffset.UTC);
-                            }
-                            return super.getColumnValue(rs, index, property);
-                        }
-                    });
+                    ResourceAccess.parameters(actor).addValue("id", id), PAYMENT_MAPPER);
         } catch (EmptyResultDataAccessException errorItem) {
             throw new NoSuchElementException("Nie znaleziono rekordu");
         }
@@ -73,20 +71,7 @@ public class PlatnoscService {
             parameters.put("id_zamowienia", idZamowienia);
         }
         sql.append(" ORDER BY id_platnosci");
-        return jdbc.query(
-                sql.toString(),
-                parameters,
-                new BeanPropertyRowMapper<>(Platnosc.class) {
-                    @Override
-                    protected Object getColumnValue(ResultSet rs, int index, PropertyDescriptor property)
-                            throws SQLException {
-                        if ("dataPlatnosci".equals(property.getName())) {
-                            var timestamp = rs.getTimestamp(index);
-                            return timestamp == null ? null : timestamp.toLocalDateTime().atOffset(ZoneOffset.UTC);
-                        }
-                        return super.getColumnValue(rs, index, property);
-                    }
-                });
+        return jdbc.query(sql.toString(), parameters, PAYMENT_MAPPER);
     }
 
     @Transactional

@@ -19,12 +19,9 @@ public class ReceptaService {
     private final NamedParameterJdbcTemplate jdbc;
     private final ResourceAccess access;
 
-    private final KlientService klient;
-
-    public ReceptaService(NamedParameterJdbcTemplate jdbc, KlientService klient) {
+    public ReceptaService(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
         this.access = new ResourceAccess(jdbc);
-        this.klient = klient;
     }
 
     public Recepta get(Integer id, SecurityActor actor) {
