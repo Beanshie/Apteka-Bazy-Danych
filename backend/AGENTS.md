@@ -6,7 +6,7 @@ This guide applies to the backend directory and its descendants. The application
 uses Java 25, Spring Boot 4, Spring JDBC, MariaDB, and Flyway. Use the Maven wrapper
 from this directory.
 
-- `api/`: OpenAPI specifications for the ten resources and authentication.
+- `api/`: OpenAPI specifications for the ten resources, reports, and authentication.
 - `src/main/java/pk/bd/apteka/controller/`: implementations of generated API
   interfaces and HTTP response handling.
 - `src/main/java/pk/bd/apteka/service/`: parameterized SQL, transactions, and
@@ -105,8 +105,8 @@ Check the current implementation, migrations, and tests when changing behavior.
 - Verify with `./mvnw -Dtest=AuthSessionTest,AuthSecurityTest,RbacRoutesTest,RbacOwnershipTest,ApiContextTest,SpringdocTest test`.
   Session/ownership MariaDB tests require Docker; the HTTP role matrix, security
   configuration, database-error, and Swagger checks also run without Docker.
-  `RbacRoutesTest` covers the 50 resource operations for anonymous users and all
-  roles using mocked services. `RbacOwnershipTest` verifies actual database
+  `RbacRoutesTest` covers resource, report, and order action routes for anonymous
+  users and all roles using mocked services. `RbacOwnershipTest` verifies actual database
   scoping, live role changes, and concurrent ownership/status changes.
 
 ## Database and order invariants
@@ -114,16 +114,22 @@ Check the current implementation, migrations, and tests when changing behavior.
 - Add new numbered Flyway migrations for database changes. Do not rewrite
   migrations already applied to a database or repair checksums to hide changes.
   Keep migrations compatible with MariaDB and the existing InnoDB constraints.
-  The current V01–V04 definitions target fresh databases.
-- V04 installs reporting views and stored routines. Keep seed values stable when
-  installing it. Its order summary includes orders without customer addresses.
-  `sp_zloz_zamowienie` relies on V03 for the price snapshot, prescription
-  validation, stock, and totals while creating the order, item, and pending
-  payment in one transaction.
-- `sp_archiwizuj_zamowienia` copies old orders and items to archive tables, then
-  deletes live headers so V03 restores stock and foreign keys remove the items
-  and payments. `sp_wyczysc_baze` truncates live tables with foreign-key checks
-  disabled. Exercise these routines only on an isolated test database.
+  V05 requires the committed V01–V04 migration definitions.
+- V04 installs reporting views and stored routines. V05 updates the views and
+  the order procedures. Keep seed values stable. The order summary includes
+  orders without customer addresses. `RaportyService` reads named projections
+  from the views. Keep reports staff-only and apply the README role matrix.
+- `sp_zloz_zamowienie` relies on V03 for the price snapshot, prescription
+  validation, stock, and totals while creating an order, one item, and a pending
+  payment in one transaction. Return the ID from the call's result set. Client
+  placement checks ownership before the call, and the order-value query uses
+  an ownership predicate with the order-total function.
+- `sp_archiwizuj_zamowienia` locks eligible headers in ID order, copies old
+  orders and item snapshots, and deletes live headers so V03 restores stock
+  and foreign keys handle their live records. Keep archiving ADMIN-only.
+  Both write routines own the transaction, so run their service calls outside
+  a Spring transaction. Run procedure tests against isolated databases.
+  `sp_wyczysc_baze` truncates live tables and stays SQL-only.
 - `V03__szczegol_zamowienia_triggers.sql` owns item price defaults, insert/update
   prescription validation, stock changes, order totals, delivery and ownership
   validation, and payment status updates on cancellation. Mutations rely on these

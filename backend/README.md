@@ -3,9 +3,10 @@
 ## Fresh MariaDB database
 
 Flyway initializes the ten InnoDB tables using `V01__init.sql`, then applies
-`V02__testData.sql` followed by V03 and V04. This release requires an
-empty MariaDB database with no existing `flyway_schema_history`. Configure the
-datasource for that database and start the application to run Flyway.
+`V02__testData.sql` followed by V03, V04, and V05. Configure the datasource
+and start the application to run Flyway. V05 can also apply to a database
+initialized with the committed V01–V04 migrations. Use a fresh database if
+you ran a development copy with a different V04 checksum.
 
 The Docker Compose MariaDB service persists its database in the `mariadb_data`
 volume. Restarting its container does not create an empty database.
@@ -13,26 +14,27 @@ volume. Restarting its container does not create an empty database.
 Backend services and controllers implement the new schema (for example,
 `Lek` is now `Produkt`).
 
-### V04 SQL script
+### Reporting views and order procedures
 
 Flyway applies [`V04__pozostale_triggery.sql`](src/main/resources/db/migration/V04__pozostale_triggery.sql)
-after V03. It defines seven reporting views covering customer rankings, category
-sales, above-average product prices, prescription orders, unordered products,
-the product catalog, and order summaries. The order summary view
-`v_podsumowanie_zamowien` includes pickup orders without addresses and reports
-`adres_dostawy` as null for those orders.
+after V03. [V05](src/main/resources/db/migration/V05__raporty_i_operacje_zamowien.sql)
+updates the reporting views and adds the result and locking behavior for the
+order procedures used by the API. Customer ranking and category sales count
+paid, non-cancelled orders. The catalog, above-average prices, and unordered
+products reports use active products. Order summaries include pickups without
+an address and return `adres_dostawy` as null for those orders.
 
-V04 defines an order-total reporting function and procedures that place an
-order, archive old orders, and reset live tables. `sp_zloz_zamowienie` creates
-a courier order, one item, and a pending payment in a single transaction.
-V03 validates the prescription, sets the price snapshot, and applies the stock
-and total updates. `sp_archiwizuj_zamowienia` copies order headers and items
-before deleting the live headers, which restores active reservations and
-cascades to their live items and payments.
+`sp_zloz_zamowienie` creates a courier order, one item, and a pending payment
+in a single transaction and returns the new order ID after commit. V03
+validates the prescription, sets the price snapshot, and updates stock and
+totals. `sp_archiwizuj_zamowienia` copies old order headers and item snapshots
+before deleting the live headers in the same transaction. V03 restores active
+reservations and the foreign keys remove live items and payments and clear
+prescription links. `sp_wyczysc_baze` is a SQL-only development reset routine.
 
 ## OpenAPI contracts
 
-The ten resource specifications and `auth.yaml` in `api/` are generated independently. Run
+The resource, report, and authentication specifications in `api/` are generated independently. Run
 `./mvnw generate-sources` to generate Spring interfaces and DTOs. Maven uses one
 execution per specification and resource tags to generate separate interfaces
 in `target/generated-sources/openapi`. The first execution cleans that directory;
@@ -50,12 +52,12 @@ do not override them with an older `swagger-annotations` dependency.
 
 The version 2.0.0 contracts use `/api/v1`, database field names, `/produkty`
 instead of `/leki`, and `/zamowienia/{id_zamowienia}/pozycje` for order items.
-Each collection supports GET/POST; each individual resource supports GET/PUT/DELETE.
+CRUD collections support GET/POST and individual resources support GET/PUT/DELETE.
 PUT replaces all writable fields. Required fields must be supplied; nullable
 fields are cleared when omitted or null. Omitting `zapisane`, product `aktywny`,
 `data_wystawienia`, or a password on PUT preserves the stored value, as does
 passing null for those fields.
-Order requests and responses contain header fields only. POST creates an empty
+Order CRUD requests and responses contain header fields only. `POST /zamowienia` creates an empty
 order with total zero; add and fetch items through the nested item endpoints.
 Each request is a separate transaction, so a failed item request leaves its order
 intact. PUT changes header fields while preserving item IDs and price snapshots. Payments
@@ -221,6 +223,10 @@ without it.
 | Orders and items | Denied | Own, restricted | CRUD | CRUD | CRUD |
 | Payments | Denied | Read own | CRUD | CRUD | CRUD |
 | Employee accounts | Denied | Denied | Denied | Denied | CRUD |
+| Customer ranking, category sales, above-average prices, unordered products | Denied | Denied | Denied | Read | Read |
+| Catalog, prescription orders, order summaries | Denied | Denied | Read | Read | Read |
+| Order value and single-item placement | Denied | Own orders | Read and place | Read and place | Read and place |
+| Order archiving | Denied | Denied | Denied | Denied | Run |
 
 *Only the client or an admin can change a client's password. Other staff may edit
 client details with `haslo` omitted or null. Password changes retain existing sessions.
@@ -249,3 +255,47 @@ Provision an active `ADMIN` during trusted local database setup with an
 `email` and a BCrypt password hash. Once signed in, administrators can create
 another employee through the API using `email`, `haslo`, `imie`, `nazwisko`,
 `rola`, and `aktywny`.
+
+## Reports and order actions
+
+The report routes return JSON arrays. Prepend `/api/v1` to each path.
+
+| GET path | Access |
+| --- | --- |
+| `/raporty/ranking-klientow` | `KIEROWNIK`, `ADMIN` |
+| `/raporty/sprzedaz-wg-kategorii` | `KIEROWNIK`, `ADMIN` |
+| `/raporty/produkty-drozsze-od-sredniej` | `KIEROWNIK`, `ADMIN` |
+| `/raporty/niezamawiane-produkty` | `KIEROWNIK`, `ADMIN` |
+| `/raporty/katalog-produktow` | Staff |
+| `/raporty/zamowienia-rx` | Staff |
+| `/raporty/podsumowanie-zamowien` | Staff |
+
+Use `GET /api/v1/zamowienia/{id_zamowienia}/wartosc` to calculate the value
+from the saved item prices. The response has `id_zamowienia` and `wartosc`.
+Empty orders return zero. Clients can read only their own orders.
+
+`POST /api/v1/zamowienia/zloz` places a courier order with one item and an
+`OCZEKUJACA` payment. A client submits their own `id_klienta`. Staff can
+submit any customer's ID. Use the same session cookie and `X-CSRF-TOKEN`.
+The response is `201 Created` with `id_zamowienia` and a `Location` header
+for the order. Include `id_recepty` when the product requires a prescription.
+
+```json
+{
+  "id_klienta": 1,
+  "id_adresu": 1,
+  "id_produktu": 1,
+  "ilosc": 2,
+  "metoda_platnosci": "KARTA"
+}
+```
+
+`POST /api/v1/zamowienia/archiwizuj` requires an `ADMIN` session and
+`X-CSRF-TOKEN`. It archives live orders in any status whose creation timestamp
+is earlier than midnight UTC on `data_graniczna`, then returns `204 No Content`.
+Order headers and items are copied to the archive. Live payments are removed
+with their orders.
+
+```json
+{"data_graniczna": "2025-01-01"}
+```

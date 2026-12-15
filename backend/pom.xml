@@ -228,6 +228,15 @@
 							<inputSpec>${project.basedir}/api/auth.yaml</inputSpec>
 						</configuration>
 					</execution>
+					<execution>
+						<id>generate-raporty</id>
+						<goals>
+							<goal>generate</goal>
+						</goals>
+						<configuration>
+							<inputSpec>${project.basedir}/api/raporty.yaml</inputSpec>
+						</configuration>
+					</execution>
 				</executions>
 			</plugin>
 			

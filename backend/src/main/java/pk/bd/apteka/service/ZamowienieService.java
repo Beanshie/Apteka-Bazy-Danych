@@ -1,8 +1,10 @@
 package pk.bd.apteka.service;
 
 import java.beans.PropertyDescriptor;
+import java.math.BigDecimal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.*;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -11,6 +13,7 @@ import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.*;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import pk.bd.apteka.dto.*;
 import pk.bd.apteka.security.SecurityActor;
@@ -25,6 +28,61 @@ public class ZamowienieService {
   public ZamowienieService(NamedParameterJdbcTemplate jdbc) {
     this.jdbc = jdbc;
     this.access = new ResourceAccess(jdbc);
+  }
+
+  public WartoscZamowienia getWartosc(Integer id, SecurityActor actor) {
+    if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
+    try {
+      BigDecimal value = jdbc.queryForObject(
+          "SELECT fn_oblicz_wartosc_zamowienia(id_zamowienia) FROM Zamowienie WHERE id_zamowienia=:id"
+              + ResourceAccess.scope(actor, "id_klienta"),
+          ResourceAccess.parameters(actor).addValue("id", id), BigDecimal.class);
+      return new WartoscZamowienia().idZamowienia(id).wartosc(value);
+    } catch (EmptyResultDataAccessException error) {
+      throw new NoSuchElementException("Nie znaleziono rekordu");
+    }
+  }
+
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  public ZlozoneZamowienie zloz(ZlozenieZamowienia value, SecurityActor actor) {
+    if (value == null) throw new IllegalArgumentException("Pole nie może być null: body");
+    if (value.getIdKlienta() == null || value.getIdKlienta() < 1
+        || value.getIdAdresu() == null || value.getIdAdresu() < 1
+        || value.getIdProduktu() == null || value.getIdProduktu() < 1
+        || (value.getIdRecepty() != null && value.getIdRecepty() < 1)) {
+      throw new IllegalArgumentException("Niepoprawne ID");
+    }
+    if (value.getIlosc() == null || value.getIlosc() < 1) {
+      throw new IllegalArgumentException("Niepoprawna ilość");
+    }
+    String payment = value.getMetodaPlatnosci();
+    if (payment == null || payment.isBlank() || payment.length() > 30) {
+      throw new IllegalArgumentException("Niepoprawna metoda płatności");
+    }
+    actor.owner(value.getIdKlienta());
+    var parameters = new MapSqlParameterSource("klient", value.getIdKlienta())
+        .addValue("adres", value.getIdAdresu())
+        .addValue("produkt", value.getIdProduktu())
+        .addValue("ilosc", value.getIlosc())
+        .addValue("recepta", value.getIdRecepty())
+        .addValue("platnosc", payment);
+    try {
+      Integer id = jdbc.queryForObject(
+          "CALL sp_zloz_zamowienie(:klient,:adres,:produkt,:ilosc,:recepta,:platnosc)",
+          parameters, Integer.class);
+      return new ZlozoneZamowienie().idZamowienia(id);
+    } catch (DataIntegrityViolationException error) {
+      throw OrderItemConstraintErrors.translateCreate(error);
+    }
+  }
+
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  public void archiwizuj(LocalDate cutoff, SecurityActor actor) {
+    ResourceAccess.require("ADMIN".equals(actor.role()));
+    if (cutoff == null || cutoff.getYear() < 1000 || cutoff.getYear() > 9999) {
+      throw new IllegalArgumentException("Niepoprawna data graniczna");
+    }
+    jdbc.update("CALL sp_archiwizuj_zamowienia(:data)", new MapSqlParameterSource("data", cutoff));
   }
 
   public Zamowienie get(Integer id, SecurityActor actor) {

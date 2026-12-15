@@ -120,6 +120,16 @@ public class SecurityConfig {
             .requestMatchers(HttpMethod.GET, "/platnosci", "/platnosci/*")
                 .hasAnyRole("KLIENT", "FARMACEUTA", "KIEROWNIK", "ADMIN")
             .requestMatchers("/platnosci", "/platnosci/*").hasAnyRole("FARMACEUTA", "KIEROWNIK", "ADMIN")
+            .requestMatchers(HttpMethod.GET, "/raporty/ranking-klientow", "/raporty/sprzedaz-wg-kategorii",
+                "/raporty/produkty-drozsze-od-sredniej", "/raporty/niezamawiane-produkty")
+                .hasAnyRole("KIEROWNIK", "ADMIN")
+            .requestMatchers(HttpMethod.GET, "/raporty/katalog-produktow", "/raporty/zamowienia-rx",
+                "/raporty/podsumowanie-zamowien").hasAnyRole("FARMACEUTA", "KIEROWNIK", "ADMIN")
+            .requestMatchers(HttpMethod.GET, "/zamowienia/*/wartosc")
+                .hasAnyRole("KLIENT", "FARMACEUTA", "KIEROWNIK", "ADMIN")
+            .requestMatchers(HttpMethod.POST, "/zamowienia/zloz").hasAnyRole("KLIENT", "FARMACEUTA", "KIEROWNIK", "ADMIN")
+            .requestMatchers(HttpMethod.POST, "/zamowienia/archiwizuj").hasRole("ADMIN")
+            .requestMatchers("/zamowienia/zloz", "/zamowienia/archiwizuj").denyAll()
             .requestMatchers("/klienci", "/klienci/*", "/adresy", "/adresy/*", "/recepty", "/recepty/*",
                 "/zamowienia", "/zamowienia/*", "/zamowienia/*/pozycje", "/zamowienia/*/pozycje/*")
                 .hasAnyRole("KLIENT", "FARMACEUTA", "KIEROWNIK", "ADMIN")

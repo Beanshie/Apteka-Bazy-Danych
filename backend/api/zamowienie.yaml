@@ -183,6 +183,103 @@ paths:
         '204':
           description: Usunięto zasób lub zasób już nie istnieje.
       description: Usuwa zamówienie wraz z pozycjami i płatnością, zwalnia rezerwację magazynową i odłącza powiązane recepty.
+  /zamowienia/{id_zamowienia}/wartosc:
+    get:
+      tags:
+      - Zamowienie
+      operationId: getWartoscZamowienia
+      summary: Wartość zamówienia obliczona z pozycji
+      description: Personel może odczytać wszystkie zamówienia. Klient może odczytać tylko własne.
+      parameters:
+      - name: id_zamowienia
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      responses:
+        '200':
+          description: Wartość zamówienia. Dla zamówienia bez pozycji zwraca zero.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WartoscZamowienia'
+        '400':
+          description: Niepoprawny identyfikator.
+        '401':
+          description: Brak aktywnej sesji.
+        '403':
+          description: Brak uprawnień.
+        '404':
+          description: Zamówienie nie istnieje lub należy do innego klienta.
+        '500':
+          description: Wewnętrzny błąd serwera.
+  /zamowienia/zloz:
+    post:
+      tags:
+      - Zamowienie
+      operationId: zlozZamowienie
+      summary: Złożenie zamówienia z jedną pozycją
+      description: Tworzy zamówienie kurierskie NOWE, jedną pozycję i oczekującą płatność w jednej transakcji. Klient może złożyć tylko własne zamówienie.
+      parameters:
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ZlozenieZamowienia'
+      responses:
+        '201':
+          description: Utworzono zamówienie.
+          headers:
+            Location:
+              description: Ścieżka do utworzonego zamówienia.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ZlozoneZamowienie'
+        '400':
+          description: Niepoprawne dane, powiązanie lub recepta albo niewystarczający zapas.
+        '401':
+          description: Brak aktywnej sesji.
+        '403':
+          description: Brak uprawnień lub poprawnego tokena CSRF.
+        '404':
+          description: Nie znaleziono powiązanego rekordu.
+        '500':
+          description: Wewnętrzny błąd serwera.
+  /zamowienia/archiwizuj:
+    post:
+      tags:
+      - Zamowienie
+      operationId: archiwizujZamowienia
+      summary: Archiwizacja zamówień
+      description: ADMIN archiwizuje zamówienia utworzone przed początkiem podanej daty w UTC.
+      parameters:
+      - $ref: '#/components/parameters/CsrfHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ArchiwizacjaZamowien'
+      responses:
+        '204':
+          description: Zakończono archiwizację.
+        '400':
+          description: Niepoprawna data.
+        '401':
+          description: Brak aktywnej sesji.
+        '403':
+          description: Brak uprawnień lub poprawnego tokena CSRF.
+        '409':
+          description: Konflikt danych archiwum lub odrzucona zmiana stanu magazynowego.
+        '500':
+          description: Wewnętrzny błąd serwera.
 components:
   securitySchemes:
     sessionCookie:
@@ -335,3 +432,60 @@ components:
       required:
       - id_klienta
       - status_zamowienia
+    WartoscZamowienia:
+      type: object
+      required: [id_zamowienia, wartosc]
+      properties:
+        id_zamowienia:
+          type: integer
+          format: int32
+          minimum: 1
+        wartosc:
+          type: number
+          minimum: 0
+    ZlozenieZamowienia:
+      type: object
+      required: [id_klienta, id_adresu, id_produktu, ilosc, metoda_platnosci]
+      properties:
+        id_klienta:
+          type: integer
+          format: int32
+          minimum: 1
+        id_adresu:
+          type: integer
+          format: int32
+          minimum: 1
+        id_produktu:
+          type: integer
+          format: int32
+          minimum: 1
+        ilosc:
+          type: integer
+          format: int32
+          minimum: 1
+        id_recepty:
+          type: integer
+          format: int32
+          minimum: 1
+          nullable: true
+        metoda_platnosci:
+          type: string
+          minLength: 1
+          maxLength: 30
+          description: Niepusta metoda płatności, na przykład KARTA.
+    ZlozoneZamowienie:
+      type: object
+      required: [id_zamowienia]
+      properties:
+        id_zamowienia:
+          type: integer
+          format: int32
+          minimum: 1
+    ArchiwizacjaZamowien:
+      type: object
+      required: [data_graniczna]
+      properties:
+        data_graniczna:
+          type: string
+          format: date
+          example: '2025-01-01'
