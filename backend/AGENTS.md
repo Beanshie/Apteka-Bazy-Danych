@@ -114,10 +114,12 @@ Check the current implementation, migrations, and tests when changing behavior.
 - Add new numbered Flyway migrations for database changes. Do not rewrite
   migrations already applied to a database or repair checksums to hide changes.
   Keep migrations compatible with MariaDB and the existing InnoDB constraints.
-  V05 requires the committed V01–V04 migration definitions.
-- V04 installs reporting views and stored routines. V05 updates the views and
-  the order procedures. Keep seed values stable. The order summary includes
-  orders without customer addresses. `RaportyService` reads named projections
+  The consolidated V01–V04 sequence applies to fresh databases. Databases
+  with an older V04 checksum or the separate V05 and V06 history require a
+  fresh database to use this sequence.
+- V04 installs reporting views, order procedures, and archive tables. Keep
+  seed values stable. The order summary includes orders without customer
+  addresses. `RaportyService` reads named projections
   from the views. Keep reports staff-only and apply the README role matrix.
 - `sp_zloz_zamowienie` relies on V03 for the price snapshot, prescription
   validation, stock, and totals while creating an order, one item, and a pending
@@ -129,7 +131,9 @@ Check the current implementation, migrations, and tests when changing behavior.
   and foreign keys handle their live records. Keep archiving ADMIN-only.
   Both write routines own the transaction, so run their service calls outside
   a Spring transaction. Run procedure tests against isolated databases.
-  `sp_wyczysc_baze` truncates live tables and stays SQL-only.
+  `sp_wyczysc_baze` is a SQL-only development reset. It deletes live data and
+  product and prescription history in one transaction with foreign-key checks
+  enabled. The procedure definer needs `DELETE HISTORY` on both versioned tables.
 - `V03__szczegol_zamowienia_triggers.sql` owns item price defaults, insert/update
   prescription validation, stock changes, order totals, delivery and ownership
   validation, and payment status updates on cancellation. Mutations rely on these
