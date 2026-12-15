@@ -9,7 +9,9 @@ SELECT
     ROUND(AVG(z.suma_calkowita), 2) AS srednia_wartosc_zamowienia
 FROM Klient k
 INNER JOIN Zamowienie z ON k.id_klienta = z.id_klienta
+INNER JOIN Platnosc pl ON z.id_zamowienia = pl.id_zamowienia
 WHERE z.status_zamowienia <> 'ANULOWANE'
+  AND pl.status_platnosci = 'OPLACONA'
 GROUP BY k.id_klienta, k.imie, k.nazwisko, k.email
 ORDER BY laczna_wartosc_zakupow DESC;
 
@@ -24,7 +26,9 @@ FROM Kategoria kat
 INNER JOIN Produkt p ON kat.id_kategorii = p.id_kategorii
 INNER JOIN Szczegol_Zamowienia sz ON p.id_produktu = sz.id_produktu
 INNER JOIN Zamowienie z ON sz.id_zamowienia = z.id_zamowienia
+INNER JOIN Platnosc pl ON z.id_zamowienia = pl.id_zamowienia
 WHERE z.status_zamowienia <> 'ANULOWANE'
+  AND pl.status_platnosci = 'OPLACONA'
 GROUP BY kat.id_kategorii, kat.nazwa_kategorii
 HAVING SUM(sz.ilosc * sz.cena_jednostkowa) > 0
 ORDER BY laczny_przychod DESC;
@@ -41,14 +45,17 @@ SELECT
         SELECT ROUND(AVG(p2.cena), 2)
         FROM Produkt p2
         WHERE p2.id_kategorii = p.id_kategorii
+          AND p2.aktywny = 1
     ) AS srednia_cena_w_kategorii
 FROM Produkt p
 INNER JOIN Kategoria kat ON p.id_kategorii = kat.id_kategorii
 INNER JOIN Dostawca d ON p.id_dostawcy = d.id_dostawcy
-WHERE p.cena > (
+WHERE p.aktywny = 1
+  AND p.cena > (
     SELECT AVG(p2.cena)
     FROM Produkt p2
     WHERE p2.id_kategorii = p.id_kategorii
+      AND p2.aktywny = 1
 )
 ORDER BY kat.nazwa_kategorii, p.cena DESC;
 
@@ -61,7 +68,10 @@ SELECT
     p.nazwa_produktu AS lek_rx,
     sz.ilosc,
     r.kod_recepty,
+    r.data_wystawienia,
+    r.id_zamowienia AS id_zamowienia_recepty,
     r.status_recepty,
+    r.powod_odrzucenia,
     z.status_zamowienia,
     pl.metoda_platnosci,
     pl.status_platnosci
@@ -85,7 +95,8 @@ SELECT
     (p.stan_magazynowy * p.cena) AS wartosc_magazynowa
 FROM Produkt p
 INNER JOIN Kategoria kat ON p.id_kategorii = kat.id_kategorii
-WHERE NOT EXISTS (
+WHERE p.aktywny = 1
+  AND NOT EXISTS (
     SELECT 1
     FROM Szczegol_Zamowienia sz
     WHERE sz.id_produktu = p.id_produktu
@@ -101,19 +112,26 @@ SELECT
     d.nazwa_firmy AS dostawca,
     p.cena,
     p.stan_magazynowy,
+    p.zdjecia_url,
+    p.skladniki_aktywne,
+    p.dawkowanie,
+    p.opis,
     CASE
         WHEN p.wymaga_recepty = 1 THEN 'Na receptę (Rx)'
         ELSE 'Bez recepty (OTC)'
     END AS typ_leku
 FROM Produkt p
 INNER JOIN Kategoria kat ON p.id_kategorii = kat.id_kategorii
-INNER JOIN Dostawca d ON p.id_dostawcy = d.id_dostawcy;
+INNER JOIN Dostawca d ON p.id_dostawcy = d.id_dostawcy
+WHERE p.aktywny = 1;
 
 CREATE OR REPLACE VIEW v_podsumowanie_zamowien AS
 SELECT
     z.id_zamowienia,
     z.data_zamowienia,
     CONCAT(k.imie, ' ', k.nazwisko) AS klient,
+    z.sposob_dostawy,
+    z.punkt_odbioru,
     CONCAT(a.ulica, ' ', a.numer_domu, IFNULL(CONCAT('/', a.numer_mieszkania), ''), ', ', a.kod_pocztowy, ' ', a.miasto) AS adres_dostawy,
     z.status_zamowienia,
     z.suma_calkowita,
@@ -121,7 +139,7 @@ SELECT
     pl.status_platnosci
 FROM Zamowienie z
 INNER JOIN Klient k ON z.id_klienta = k.id_klienta
-INNER JOIN Adres_Klienta a ON z.id_adresu = a.id_adresu
+LEFT JOIN Adres_Klienta a ON z.id_adresu = a.id_adresu
 LEFT JOIN Platnosc pl ON z.id_zamowienia = pl.id_zamowienia;
 
 -- ---------------- 7. Funkcja składowana - Obliczanie wartości zamówienia ----------------
@@ -143,7 +161,6 @@ BEGIN
     RETURN v_suma;
 END //
 DELIMITER ;
-
 
 -- ---------------- 8. Wyzwalacze (Triggers) - Walidacja recepty i aktualizacja sumy ----------------
 DROP TRIGGER IF EXISTS trg_sprawdz_recepte_przed_dodaniem;
@@ -235,7 +252,6 @@ BEGIN
 END //
 DELIMITER ;
 
-
 -- ---------------- 10. Transakcje - Demonstracja COMMIT i ROLLBACK ----------------
 START TRANSACTION;
 
@@ -253,7 +269,6 @@ SET status_zamowienia = 'ANULOWANE'
 WHERE id_zamowienia = 4;
 
 ROLLBACK;
-
 
 -- ---------------- 11. Procedura składowana - Archiwizacja starszych zamówień ----------------
 DROP PROCEDURE IF EXISTS sp_archiwizuj_zamowienia;
@@ -302,6 +317,7 @@ BEGIN
 END //
 DELIMITER ;
 
+-- ---------------- 12. Procedura składowana - Czyszczenie danych w bazie ----------------
 DROP PROCEDURE IF EXISTS sp_wyczysc_baze;
 
 DELIMITER //
