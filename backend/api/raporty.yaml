@@ -1,0 +1,412 @@
+openapi: 3.0.3
+info:
+  title: API Apteki — Raporty
+  version: 2.0.0
+  description: Raporty SQL dla personelu apteki.
+servers:
+- url: /api/v1
+security:
+- sessionCookie: []
+paths:
+  /raporty/ranking-klientow:
+    get:
+      tags:
+      - Raporty
+      operationId: listRankingKlientow
+      summary: Ranking klientów według opłaconych, nieanulowanych zamówień
+      description: Dostęp dla ról KIEROWNIK lub ADMIN.
+      responses:
+        '200':
+          description: Lista wyników raportu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RankingKlientowWiersz'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/DatabaseError'
+  /raporty/sprzedaz-wg-kategorii:
+    get:
+      tags:
+      - Raporty
+      operationId: listSprzedazWgKategorii
+      summary: Sprzedaż według kategorii z opłaconych, nieanulowanych zamówień
+      description: Dostęp dla ról KIEROWNIK lub ADMIN.
+      responses:
+        '200':
+          description: Lista wyników raportu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SprzedazWgKategoriiWiersz'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/DatabaseError'
+  /raporty/produkty-drozsze-od-sredniej:
+    get:
+      tags:
+      - Raporty
+      operationId: listProduktyDrozszeOdSredniej
+      summary: Aktywne produkty droższe od średniej aktywnych produktów w swojej kategorii
+      description: Dostęp dla ról KIEROWNIK lub ADMIN.
+      responses:
+        '200':
+          description: Lista wyników raportu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ProduktyDrozszeOdSredniejWiersz'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/DatabaseError'
+  /raporty/niezamawiane-produkty:
+    get:
+      tags:
+      - Raporty
+      operationId: listNiezamawianeProdukty
+      summary: Aktywne produkty bez pozycji zamówienia
+      description: Dostęp dla ról KIEROWNIK lub ADMIN.
+      responses:
+        '200':
+          description: Lista wyników raportu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NiezamawianeProduktyWiersz'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/DatabaseError'
+  /raporty/katalog-produktow:
+    get:
+      tags:
+      - Raporty
+      operationId: listKatalogProduktow
+      summary: Katalog aktywnych produktów
+      description: Dostęp dla personelu.
+      responses:
+        '200':
+          description: Lista wyników raportu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KatalogProduktowWiersz'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/DatabaseError'
+  /raporty/zamowienia-rx:
+    get:
+      tags:
+      - Raporty
+      operationId: listZamowieniaRx
+      summary: Pozycje zamówień z lekami na receptę
+      description: Dostęp dla personelu.
+      responses:
+        '200':
+          description: Lista wyników raportu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ZamowieniaRxWiersz'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/DatabaseError'
+  /raporty/podsumowanie-zamowien:
+    get:
+      tags:
+      - Raporty
+      operationId: listPodsumowanieZamowien
+      summary: Podsumowanie zamówień, w tym odbiorów bez adresu
+      description: Dostęp dla personelu.
+      responses:
+        '200':
+          description: Lista wyników raportu.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PodsumowanieZamowienWiersz'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/DatabaseError'
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+  responses:
+    Unauthorized:
+      description: Brak aktywnej sesji.
+    Forbidden:
+      description: Brak uprawnień.
+    DatabaseError:
+      description: Wewnętrzny błąd serwera.
+  schemas:
+    RankingKlientowWiersz:
+      type: object
+      properties:
+        id_klienta:
+          type: integer
+          format: int32
+          minimum: 1
+        klient:
+          type: string
+        email:
+          type: string
+        liczba_zamowien:
+          type: integer
+          format: int64
+        laczna_wartosc_zakupow:
+          type: number
+        srednia_wartosc_zamowienia:
+          type: number
+      required:
+      - id_klienta
+      - klient
+      - email
+      - liczba_zamowien
+      - laczna_wartosc_zakupow
+      - srednia_wartosc_zamowienia
+    SprzedazWgKategoriiWiersz:
+      type: object
+      properties:
+        nazwa_kategorii:
+          type: string
+        liczba_zamowien:
+          type: integer
+          format: int64
+        sprzedane_sztuki:
+          type: integer
+          format: int64
+        laczny_przychod:
+          type: number
+      required:
+      - nazwa_kategorii
+      - liczba_zamowien
+      - sprzedane_sztuki
+      - laczny_przychod
+    ProduktyDrozszeOdSredniejWiersz:
+      type: object
+      properties:
+        id_produktu:
+          type: integer
+          format: int32
+          minimum: 1
+        nazwa_produktu:
+          type: string
+        nazwa_kategorii:
+          type: string
+        dostawca:
+          type: string
+        cena:
+          type: number
+        srednia_cena_w_kategorii:
+          type: number
+      required:
+      - id_produktu
+      - nazwa_produktu
+      - nazwa_kategorii
+      - dostawca
+      - cena
+      - srednia_cena_w_kategorii
+    NiezamawianeProduktyWiersz:
+      type: object
+      properties:
+        id_produktu:
+          type: integer
+          format: int32
+          minimum: 1
+        nazwa_produktu:
+          type: string
+        nazwa_kategorii:
+          type: string
+        stan_magazynowy:
+          type: integer
+          format: int32
+        cena:
+          type: number
+        wartosc_magazynowa:
+          type: number
+      required:
+      - id_produktu
+      - nazwa_produktu
+      - nazwa_kategorii
+      - stan_magazynowy
+      - cena
+      - wartosc_magazynowa
+    KatalogProduktowWiersz:
+      type: object
+      properties:
+        id_produktu:
+          type: integer
+          format: int32
+          minimum: 1
+        nazwa_produktu:
+          type: string
+        nazwa_kategorii:
+          type: string
+        dostawca:
+          type: string
+        cena:
+          type: number
+        stan_magazynowy:
+          type: integer
+          format: int32
+        zdjecia_url:
+          type: string
+          nullable: true
+        skladniki_aktywne:
+          type: string
+          nullable: true
+        dawkowanie:
+          type: string
+          nullable: true
+        opis:
+          type: string
+          nullable: true
+        typ_leku:
+          type: string
+      required:
+      - id_produktu
+      - nazwa_produktu
+      - nazwa_kategorii
+      - dostawca
+      - cena
+      - stan_magazynowy
+      - zdjecia_url
+      - skladniki_aktywne
+      - dawkowanie
+      - opis
+      - typ_leku
+    ZamowieniaRxWiersz:
+      type: object
+      properties:
+        id_zamowienia:
+          type: integer
+          format: int32
+          minimum: 1
+        data_zamowienia:
+          type: string
+          format: date-time
+        pacjent:
+          type: string
+        lek_rx:
+          type: string
+        ilosc:
+          type: integer
+          format: int32
+        kod_recepty:
+          type: string
+          nullable: true
+        data_wystawienia:
+          type: string
+          format: date
+          nullable: true
+        id_zamowienia_recepty:
+          type: integer
+          format: int32
+          minimum: 1
+          nullable: true
+        status_recepty:
+          type: string
+          nullable: true
+        powod_odrzucenia:
+          type: string
+          nullable: true
+        status_zamowienia:
+          type: string
+        metoda_platnosci:
+          type: string
+          nullable: true
+        status_platnosci:
+          type: string
+          nullable: true
+      required:
+      - id_zamowienia
+      - data_zamowienia
+      - pacjent
+      - lek_rx
+      - ilosc
+      - kod_recepty
+      - data_wystawienia
+      - id_zamowienia_recepty
+      - status_recepty
+      - powod_odrzucenia
+      - status_zamowienia
+      - metoda_platnosci
+      - status_platnosci
+    PodsumowanieZamowienWiersz:
+      type: object
+      properties:
+        id_zamowienia:
+          type: integer
+          format: int32
+          minimum: 1
+        data_zamowienia:
+          type: string
+          format: date-time
+        klient:
+          type: string
+        sposob_dostawy:
+          type: string
+        punkt_odbioru:
+          type: string
+          nullable: true
+        adres_dostawy:
+          type: string
+          nullable: true
+        status_zamowienia:
+          type: string
+        suma_calkowita:
+          type: number
+        metoda_platnosci:
+          type: string
+          nullable: true
+        status_platnosci:
+          type: string
+          nullable: true
+      required:
+      - id_zamowienia
+      - data_zamowienia
+      - klient
+      - sposob_dostawy
+      - punkt_odbioru
+      - adres_dostawy
+      - status_zamowienia
+      - suma_calkowita
+      - metoda_platnosci
+      - status_platnosci

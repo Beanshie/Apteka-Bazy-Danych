@@ -31,15 +31,15 @@ public class AuthService {
         || value.getIdentyfikator() == null || value.getIdentyfikator().isBlank()
         || value.getHaslo() == null || value.getHaslo().isEmpty()
         || value.getHaslo().getBytes(StandardCharsets.UTF_8).length > 72
-        || value.getIdentyfikator().length() > (value.getTypKonta() == TypKonta.KLIENT ? 100 : 50)) {
+        || value.getIdentyfikator().length() > 100) {
       throw new IllegalArgumentException("Niepoprawne dane logowania");
     }
     boolean customer = value.getTypKonta() == TypKonta.KLIENT;
     String sql = customer
         ? "SELECT id_klienta AS id,email AS identyfikator,imie,nazwisko,haslo,"
             + "NULL AS rola,TRUE AS aktywny FROM Klient WHERE email=:identyfikator"
-        : "SELECT id_pracownika AS id,login AS identyfikator,imie,nazwisko,haslo,"
-            + "rola,aktywny FROM Pracownik WHERE login=:identyfikator";
+        : "SELECT id_pracownika AS id,email AS identyfikator,imie,nazwisko,haslo,"
+            + "rola,aktywny FROM Pracownik WHERE email=:identyfikator";
     List<Credentials> accounts = jdbc.query(sql,
         new MapSqlParameterSource("identyfikator", value.getIdentyfikator()),
         (row, index) -> new Credentials(user(row, value.getTypKonta()),
@@ -57,7 +57,7 @@ public class AuthService {
     String sql = customer
         ? "SELECT id_klienta AS id,email AS identyfikator,imie,nazwisko,NULL AS rola"
             + " FROM Klient WHERE id_klienta=:id"
-        : "SELECT id_pracownika AS id,login AS identyfikator,imie,nazwisko,rola"
+        : "SELECT id_pracownika AS id,email AS identyfikator,imie,nazwisko,rola"
             + " FROM Pracownik WHERE id_pracownika=:id AND aktywny=TRUE";
     List<AuthUser> users = jdbc.query(sql, new MapSqlParameterSource("id", identity.id()),
         (row, index) -> user(row, identity.typKonta()));

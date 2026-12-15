@@ -1,5 +1,7 @@
 package pk.bd.apteka.service;
 
+import static pk.bd.apteka.TestActors.ADMIN;
+
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.*;
@@ -24,9 +26,9 @@ class KlientServiceTest {
   @Test
   void invalidIdsNeverAccessDatabase() {
     for (Integer id : new Integer[] {null, 0, -1}) {
-      assertThrows(IllegalArgumentException.class, () -> service.get(id));
-      assertThrows(IllegalArgumentException.class, () -> service.delete(id));
-      assertThrows(IllegalArgumentException.class, () -> service.update(id, null));
+      assertThrows(IllegalArgumentException.class, () -> service.get(id, ADMIN));
+      assertThrows(IllegalArgumentException.class, () -> service.delete(id, ADMIN));
+      assertThrows(IllegalArgumentException.class, () -> service.update(id, null, ADMIN));
     }
     verifyNoInteractions(jdbc);
   }
@@ -35,22 +37,22 @@ class KlientServiceTest {
   void missingClientUsesDatabaseExceptionWithoutHttpStatus() {
     when(jdbc.queryForObject(anyString(), any(SqlParameterSource.class), any(RowMapper.class)))
         .thenThrow(new EmptyResultDataAccessException(1));
-    assertThrows(java.util.NoSuchElementException.class, () -> service.get(7));
+    assertThrows(java.util.NoSuchElementException.class, () -> service.get(7, ADMIN));
   }
 
   @Test
   void deleteExecutesOnlyDelete() {
-    when(jdbc.update(anyString(), anyMap())).thenReturn(1);
-    service.delete(7);
-    verify(jdbc).update("DELETE FROM Klient WHERE id_klienta=:id", Map.of("id", 7));
+    when(jdbc.update(anyString(), any(SqlParameterSource.class))).thenReturn(1);
+    service.delete(7, ADMIN);
+    verify(jdbc).update(eq("DELETE FROM Klient WHERE id_klienta=:id"), argThat((SqlParameterSource parameters) -> Integer.valueOf(7).equals(parameters.getValue("id"))));
     verifyNoMoreInteractions(jdbc);
   }
 
   @Test
   void missingDeleteSucceedsWithoutReading() {
-    when(jdbc.update(anyString(), anyMap())).thenReturn(0);
-    assertDoesNotThrow(() -> service.delete(7));
-    verify(jdbc).update("DELETE FROM Klient WHERE id_klienta=:id", Map.of("id", 7));
+    when(jdbc.update(anyString(), any(SqlParameterSource.class))).thenReturn(0);
+    assertDoesNotThrow(() -> service.delete(7, ADMIN));
+    verify(jdbc).update(eq("DELETE FROM Klient WHERE id_klienta=:id"), argThat((SqlParameterSource parameters) -> Integer.valueOf(7).equals(parameters.getValue("id"))));
     verifyNoMoreInteractions(jdbc);
   }
 
@@ -113,7 +115,7 @@ class KlientServiceTest {
     when(jdbc.update(anyString(), any(SqlParameterSource.class))).thenReturn(1);
     when(jdbc.queryForObject(anyString(), any(SqlParameterSource.class), any(RowMapper.class)))
         .thenReturn(persisted);
-    assertSame(persisted, service.update(7, request));
+    assertSame(persisted, service.update(7, request, ADMIN));
     assertEquals("new-secret", request.getHaslo());
     verify(jdbc)
         .update(
@@ -128,7 +130,7 @@ class KlientServiceTest {
   void missingUpdateStopsBeforeReading() {
     when(jdbc.update(anyString(), any(SqlParameterSource.class))).thenReturn(0);
     var request = new KlientUpdate().imie("Jan").nazwisko("Nowak").email("jan@example.com");
-    assertThrows(java.util.NoSuchElementException.class, () -> service.update(7, request));
+    assertThrows(java.util.NoSuchElementException.class, () -> service.update(7, request, ADMIN));
     verify(jdbc, never())
         .queryForObject(anyString(), any(SqlParameterSource.class), any(RowMapper.class));
   }

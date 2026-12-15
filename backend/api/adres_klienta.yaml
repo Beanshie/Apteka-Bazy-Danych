@@ -2,9 +2,14 @@ openapi: 3.0.3
 info:
   title: API Apteki — AdresKlienta
   version: 2.0.0
-  description: Zarządzanie zasobem AdresKlienta.
+  description: >-
+    Zarządzanie zasobem AdresKlienta. KLIENT zarządza wyłącznie własnymi adresami; personel ma
+    dostęp do wszystkich. Wszystkie operacje POST, PUT i DELETE wymagają nagłówka X-CSRF-TOKEN
+    z GET /auth/csrf oraz ciasteczka tej samej sesji.
 servers:
 - url: /api/v1
+security:
+- sessionCookie: []
 paths:
   /adresy:
     get:
@@ -13,6 +18,8 @@ paths:
       operationId: listAdresKlienta
       summary: Lista — AdresKlienta
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -38,11 +45,15 @@ paths:
           minimum: 1
           example: 1
     post:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - AdresKlienta
       operationId: createAdresKlienta
       summary: Utworzenie — AdresKlienta
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -82,6 +93,8 @@ paths:
       operationId: getAdresKlienta
       summary: Pobranie — AdresKlienta
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -98,11 +111,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/AdresKlienta'
     put:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - AdresKlienta
       operationId: updateAdresKlienta
       summary: Aktualizacja — AdresKlienta
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -127,14 +144,18 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/AdresKlientaUpdate'
-      description: Zastępuje wszystkie edytowalne dane zasobu. Pola nullable pominięte
-        lub ustawione na null są czyszczone.
+      description: Zastępuje dane adresu. Pominięte lub ustawione na null zapisane
+        zachowuje dotychczasową wartość.
     delete:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - AdresKlienta
       operationId: deleteAdresKlienta
       summary: Usunięcie — AdresKlienta
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -149,6 +170,19 @@ paths:
           description: Usunięto zasób lub zasób już nie istnieje.
       description: Zamówienia korzystające z adresu blokują usunięcie (409).
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+  parameters:
+    CsrfHeader:
+      name: X-CSRF-TOKEN
+      in: header
+      required: true
+      description: Token z GET /auth/csrf dla tej samej sesji; wymagany również przy rejestracji.
+      schema:
+        type: string
   schemas:
     AdresKlienta:
       type: object
@@ -180,6 +214,8 @@ components:
         miasto:
           type: string
           maxLength: 50
+        zapisane:
+          type: boolean
       required:
       - id_adresu
       - id_klienta
@@ -188,6 +224,7 @@ components:
       - numer_mieszkania
       - kod_pocztowy
       - miasto
+      - zapisane
     AdresKlientaCreate:
       type: object
       properties:
@@ -212,6 +249,10 @@ components:
         miasto:
           type: string
           maxLength: 50
+        zapisane:
+          type: boolean
+          default: true
+          nullable: true
       required:
       - id_klienta
       - ulica
@@ -242,6 +283,10 @@ components:
         miasto:
           type: string
           maxLength: 50
+        zapisane:
+          type: boolean
+          nullable: true
+          description: Null lub pominięcie zachowuje dotychczasową wartość.
       required:
       - id_klienta
       - ulica

@@ -7,6 +7,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
@@ -36,6 +37,33 @@ class SpringdocTest {
       assertTrue(paths.path("/produkty").has("get"));
       assertTrue(paths.path("/auth/login").has("post"));
       assertTrue(paths.path("/auth/me").has("get"));
+      assertEquals("JSESSIONID", document.path("components").path("securitySchemes")
+          .path("sessionCookie").path("name").asString());
+      assertEquals("cookie", document.path("components").path("securitySchemes")
+          .path("sessionCookie").path("in").asString());
+      assertTrue(paths.path("/klienci").path("get").path("security").get(0).has("sessionCookie"));
+      assertEquals(0, paths.path("/produkty").path("get").path("security").size());
+      assertEquals(0, paths.path("/klienci").path("post").path("security").size());
+      boolean csrfHeader = false;
+      for (var parameter : paths.path("/klienci").path("post").path("parameters")) {
+        if ("X-CSRF-TOKEN".equals(parameter.path("name").asString())) {
+          csrfHeader = parameter.path("required").asBoolean() && "header".equals(parameter.path("in").asString());
+        }
+      }
+      assertTrue(csrfHeader, "Registration must document its required CSRF header");
+      for (String path : List.of("/raporty/ranking-klientow", "/raporty/sprzedaz-wg-kategorii",
+          "/raporty/produkty-drozsze-od-sredniej", "/raporty/niezamawiane-produkty", "/raporty/katalog-produktow",
+          "/raporty/zamowienia-rx", "/raporty/podsumowanie-zamowien", "/zamowienia/{id_zamowienia}/wartosc")) {
+        assertTrue(paths.path(path).path("get").path("security").get(0).has("sessionCookie"), path);
+      }
+      for (String path : List.of("/zamowienia/zloz", "/zamowienia/archiwizuj")) {
+        var operation = paths.path(path).path("post");
+        assertTrue(operation.path("security").get(0).has("sessionCookie"), path);
+        assertTrue(operation.path("parameters").valueStream().anyMatch(parameter ->
+            "X-CSRF-TOKEN".equals(parameter.path("name").asString()) && parameter.path("required").asBoolean()), path);
+      }
+      assertTrue(paths.path("/zamowienia/zloz").path("post").path("responses").path("201")
+          .path("headers").has("Location"));
     }
   }
 

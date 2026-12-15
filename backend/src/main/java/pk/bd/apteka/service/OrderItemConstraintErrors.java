@@ -4,7 +4,7 @@ import java.sql.SQLException;
 import java.util.NoSuchElementException;
 import org.springframework.dao.DataIntegrityViolationException;
 
-/** Translates the business error codes emitted by the V03 order and item triggers. */
+/** Translates the business error codes emitted by the V03 triggers. */
 final class OrderItemConstraintErrors {
   private OrderItemConstraintErrors() {}
 
@@ -25,9 +25,14 @@ final class OrderItemConstraintErrors {
           case 30006:
           case 30007:
           case 30009:
+          case 30012:
             return new NoSuchElementException("Nie znaleziono rekordu", error);
           case 30008:
             return new IllegalArgumentException("Adres należy do innego klienta", error);
+          case 30010:
+            return new IllegalArgumentException("Niepoprawne dane dostawy", error);
+          case 30011:
+            return new IllegalArgumentException("Recepta i zamówienie należą do różnych klientów", error);
           default:
             break;
         }

@@ -2,17 +2,25 @@ openapi: 3.0.3
 info:
   title: API Apteki — Kategoria
   version: 2.0.0
-  description: Zarządzanie zasobem Kategoria.
+  description: >-
+    Zarządzanie zasobem Kategoria. Odczyt publiczny. Zmiany: KIEROWNIK lub ADMIN. Wszystkie
+    operacje POST, PUT i DELETE wymagają nagłówka X-CSRF-TOKEN z GET /auth/csrf oraz ciasteczka
+    tej samej sesji.
 servers:
 - url: /api/v1
+security:
+- sessionCookie: []
 paths:
   /kategorie:
     get:
+      security: []
       tags:
       - Kategoria
       operationId: listKategoria
       summary: Lista — Kategoria
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -29,11 +37,15 @@ paths:
                 items:
                   $ref: '#/components/schemas/Kategoria'
     post:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - Kategoria
       operationId: createKategoria
       summary: Utworzenie — Kategoria
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -68,11 +80,14 @@ paths:
         format: int32
         minimum: 1
     get:
+      security: []
       tags:
       - Kategoria
       operationId: getKategoria
       summary: Pobranie — Kategoria
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -89,11 +104,15 @@ paths:
               schema:
                 $ref: '#/components/schemas/Kategoria'
     put:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - Kategoria
       operationId: updateKategoria
       summary: Aktualizacja — Kategoria
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -121,11 +140,15 @@ paths:
       description: Zastępuje wszystkie edytowalne dane zasobu. Pola nullable pominięte
         lub ustawione na null są czyszczone.
     delete:
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
       tags:
       - Kategoria
       operationId: deleteKategoria
       summary: Usunięcie — Kategoria
       responses:
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
         '400':
           description: Błędne dane wejściowe, status lub powiązanie; brak wymaganej
             recepty albo niewystarczający stan magazynowy dla operacji na pozycjach.
@@ -140,6 +163,19 @@ paths:
           description: Usunięto zasób lub zasób już nie istnieje.
       description: Produkty przypisane do kategorii blokują usunięcie (409).
 components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: JSESSIONID
+  parameters:
+    CsrfHeader:
+      name: X-CSRF-TOKEN
+      in: header
+      required: true
+      description: Token z GET /auth/csrf dla tej samej sesji; wymagany również przy rejestracji.
+      schema:
+        type: string
   schemas:
     Kategoria:
       type: object

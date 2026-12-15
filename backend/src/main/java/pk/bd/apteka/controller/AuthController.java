@@ -19,7 +19,6 @@ import org.springframework.security.web.authentication.session.SessionAuthentica
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
@@ -29,6 +28,7 @@ import pk.bd.apteka.dto.AuthLogin;
 import pk.bd.apteka.dto.AuthUser;
 import pk.bd.apteka.dto.TypKonta;
 import pk.bd.apteka.security.SessionIdentity;
+import pk.bd.apteka.security.AccountRefreshFilter;
 import pk.bd.apteka.service.AuthService;
 
 @RestController
@@ -59,7 +59,7 @@ public class AuthController implements AuthApi {
   }
 
   @Override
-  public ResponseEntity<AuthUser> loginAuth(String xCSRFToken, AuthLogin value) {
+  public ResponseEntity<AuthUser> loginAuth(AuthLogin value) {
     try {
       var user = service.authenticate(value);
       String role = user.getTypKonta() == TypKonta.KLIENT ? "KLIENT" : user.getRola();
@@ -84,23 +84,13 @@ public class AuthController implements AuthApi {
 
   @Override
   public ResponseEntity<AuthUser> getAuthMe() {
-    var authentication = SecurityContextHolder.getContext().getAuthentication();
-    if (authentication == null || !(authentication.getPrincipal() instanceof SessionIdentity identity)) {
-      return ResponseEntity.status(401).build();
-    }
-    try {
-      return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.currentUser(identity));
-    } catch (BadCredentialsException error) {
-      logout.logout(request, response, authentication);
-      return ResponseEntity.status(401).build();
-    } catch (DataAccessException error) {
-      LOGGER.error("Authentication database operation failed", error);
-      return ResponseEntity.internalServerError().build();
-    }
+    var user = (AuthUser) request.getAttribute(AccountRefreshFilter.ACCOUNT);
+    if (user == null) return ResponseEntity.status(401).build();
+    return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(user);
   }
 
   @Override
-  public ResponseEntity<Void> logoutAuth(String xCSRFToken) {
+  public ResponseEntity<Void> logoutAuth() {
     logout.logout(request, response, SecurityContextHolder.getContext().getAuthentication());
     return ResponseEntity.noContent().build();
   }
@@ -112,9 +102,4 @@ public class AuthController implements AuthApi {
     return ResponseEntity.badRequest().build();
   }
 
-  @ExceptionHandler(MissingRequestHeaderException.class)
-  public ResponseEntity<Void> missingCsrfHeader() {
-    // A token in a query/form parameter does not replace the documented header.
-    return ResponseEntity.status(403).build();
-  }
 }
