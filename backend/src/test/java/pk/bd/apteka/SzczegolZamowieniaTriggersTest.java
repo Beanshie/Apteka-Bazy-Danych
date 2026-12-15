@@ -175,6 +175,18 @@ class SzczegolZamowieniaTriggersTest {
   }
 
   @Test
+  void aboveAverageReportComparesBeforeRounding() {
+    jdbc.update("UPDATE Produkt SET cena=12.50 WHERE id_produktu=1");
+    jdbc.update("UPDATE Produkt SET cena=12.51 WHERE id_produktu=2");
+
+    var report = reports.produktyDrozszeOdSredniej().stream()
+        .filter(row -> row.getIdProduktu() == 1 || row.getIdProduktu() == 2).toList();
+    assertEquals(1, report.size());
+    assertEquals(2, report.getFirst().getIdProduktu());
+    assertEquals(new BigDecimal("12.51"), report.getFirst().getSredniaCenaWKategorii());
+  }
+
+  @Test
   @Transactional(propagation = Propagation.NOT_SUPPORTED)
   void orderProcedureReservesStockOnceAndRollsBackRejectedOrders() {
     int initialStock = stock(1);

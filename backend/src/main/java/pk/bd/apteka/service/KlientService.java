@@ -1,6 +1,5 @@
 package pk.bd.apteka.service;
 
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 import org.springframework.dao.DataIntegrityViolationException;
@@ -17,6 +16,9 @@ import pk.bd.apteka.security.ResourceAccess;
 
 @Service
 public class KlientService {
+    private static final String PROFILE_SELECT =
+            "SELECT id_klienta,imie,nazwisko,email,telefon,data_rejestracji FROM Klient";
+
     private final NamedParameterJdbcTemplate jdbc;
 
     public KlientService(NamedParameterJdbcTemplate jdbc) {
@@ -55,15 +57,16 @@ public class KlientService {
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
         SqlParameterSource params = ResourceAccess.parameters(actor).addValue("idKlienta", id);
         try {
-            return jdbc.queryForObject("SELECT * FROM Klient WHERE id_klienta = :idKlienta" + ResourceAccess.scope(actor, "id_klienta"), params, new BeanPropertyRowMapper<>(Klient.class));
+            return jdbc.queryForObject(
+                    PROFILE_SELECT + " WHERE id_klienta = :idKlienta" + ResourceAccess.scope(actor, "id_klienta"),
+                    params, new BeanPropertyRowMapper<>(Klient.class));
         } catch (EmptyResultDataAccessException e) {
             throw new NoSuchElementException("Nie znaleziono klienta w bazie danych");
         }
     }
 
     public List<Klient> list(SecurityActor actor) {
-
-        return jdbc.query("SELECT * FROM Klient WHERE 1=1" + ResourceAccess.scope(actor, "id_klienta")
+        return jdbc.query(PROFILE_SELECT + " WHERE 1=1" + ResourceAccess.scope(actor, "id_klienta")
                 + " ORDER BY id_klienta", ResourceAccess.parameters(actor), new BeanPropertyRowMapper<>(Klient.class));
     }
 

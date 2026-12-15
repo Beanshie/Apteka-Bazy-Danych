@@ -22,6 +22,19 @@ import pk.bd.apteka.security.ResourceAccess;
 @Service
 public class ZamowienieService {
 
+  private static final BeanPropertyRowMapper<Zamowienie> ORDER_MAPPER =
+      new BeanPropertyRowMapper<>(Zamowienie.class) {
+        @Override
+        protected Object getColumnValue(ResultSet rs, int index, PropertyDescriptor property)
+            throws SQLException {
+          if ("dataZamowienia".equals(property.getName())) {
+            var timestamp = rs.getTimestamp(index);
+            return timestamp == null ? null : timestamp.toLocalDateTime().atOffset(ZoneOffset.UTC);
+          }
+          return super.getColumnValue(rs, index, property);
+        }
+      };
+
   private final NamedParameterJdbcTemplate jdbc;
   private final ResourceAccess access;
 
@@ -87,31 +100,15 @@ public class ZamowienieService {
 
   public Zamowienie get(Integer id, SecurityActor actor) {
     if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
-    Zamowienie order;
     try {
-      order =
-          jdbc.queryForObject(
-              "SELECT id_zamowienia,id_klienta,id_adresu,sposob_dostawy,punkt_odbioru,"
-                  + "data_zamowienia,status_zamowienia,suma_calkowita"
-                  + " FROM Zamowienie WHERE id_zamowienia=:id" + ResourceAccess.scope(actor, "id_klienta"),
-              ResourceAccess.parameters(actor).addValue("id", id),
-              new BeanPropertyRowMapper<>(Zamowienie.class) {
-                @Override
-                protected Object getColumnValue(ResultSet rs, int index, PropertyDescriptor property)
-                    throws SQLException {
-                  if ("dataZamowienia".equals(property.getName())) {
-                    var timestamp = rs.getTimestamp(index);
-                    return timestamp == null
-                        ? null
-                        : timestamp.toLocalDateTime().atOffset(ZoneOffset.UTC);
-                  }
-                  return super.getColumnValue(rs, index, property);
-                }
-              });
+      return jdbc.queryForObject(
+          "SELECT id_zamowienia,id_klienta,id_adresu,sposob_dostawy,punkt_odbioru,"
+              + "data_zamowienia,status_zamowienia,suma_calkowita"
+              + " FROM Zamowienie WHERE id_zamowienia=:id" + ResourceAccess.scope(actor, "id_klienta"),
+          ResourceAccess.parameters(actor).addValue("id", id), ORDER_MAPPER);
     } catch (EmptyResultDataAccessException error) {
       throw new NoSuchElementException("Nie znaleziono rekordu");
     }
-    return order;
   }
 
   public List<Zamowienie> list(Integer idKlienta, String statusZamowienia, SecurityActor actor) {
@@ -129,21 +126,7 @@ public class ZamowienieService {
       parameters.put("status_zamowienia", statusZamowienia);
     }
     sql.append(" ORDER BY id_zamowienia");
-    var orders =
-        jdbc.query(sql.toString(), parameters, new BeanPropertyRowMapper<>(Zamowienie.class) {
-          @Override
-          protected Object getColumnValue(ResultSet rs, int index, PropertyDescriptor property)
-              throws SQLException {
-            if ("dataZamowienia".equals(property.getName())) {
-              var timestamp = rs.getTimestamp(index);
-              return timestamp == null
-                  ? null
-                  : timestamp.toLocalDateTime().atOffset(ZoneOffset.UTC);
-            }
-            return super.getColumnValue(rs, index, property);
-          }
-        });
-    return orders;
+    return jdbc.query(sql.toString(), parameters, ORDER_MAPPER);
   }
 
   @Transactional

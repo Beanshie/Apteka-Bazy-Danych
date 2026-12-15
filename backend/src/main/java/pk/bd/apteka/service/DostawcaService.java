@@ -21,19 +21,15 @@ public class DostawcaService {
     }
 
     public Dostawca get(Integer id) {
-        Dostawca record;
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
         try {
-            record =
-                    jdbc.queryForObject(
-                            "SELECT id_dostawcy,nazwa_firmy,nip,telefon,email FROM Dostawca WHERE"
-                                    + " id_dostawcy=:id",
-                            new MapSqlParameterSource().addValue("id", id).getValues(),
-                            new BeanPropertyRowMapper<>(Dostawca.class));
+            return jdbc.queryForObject(
+                    "SELECT id_dostawcy,nazwa_firmy,nip,telefon,email FROM Dostawca WHERE id_dostawcy=:id",
+                    Map.of("id", id),
+                    new BeanPropertyRowMapper<>(Dostawca.class));
         } catch (EmptyResultDataAccessException errorItem) {
             throw new NoSuchElementException("Nie znaleziono rekordu");
         }
-        return record;
     }
 
     public List<Dostawca> list() {

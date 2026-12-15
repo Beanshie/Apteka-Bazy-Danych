@@ -3,7 +3,7 @@
 ## Fresh MariaDB database
 
 Flyway initializes the ten InnoDB tables using `V01__init.sql`, then applies
-`V02__testData.sql` followed by V03, V04, and V05. Configure the datasource
+`V02__testData.sql` followed by V03 through V06. Configure the datasource
 and start the application to run Flyway. V05 can also apply to a database
 initialized with the committed V01–V04 migrations. Use a fresh database if
 you ran a development copy with a different V04 checksum.
