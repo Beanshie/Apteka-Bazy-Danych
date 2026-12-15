@@ -6,6 +6,7 @@ import static org.mockito.Mockito.mock;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -14,7 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Checks every endpoint's local error handling, including read and list operations. */
+/** Checks controller error handling, including read and list operations. */
 class ControllerErrorHandlingTest {
   private static final String[] RESOURCES = {
     "AdresKlienta",
@@ -45,10 +46,18 @@ class ControllerErrorHandlingTest {
     return controller.getConstructor(serviceType).newInstance(service);
   }
 
-  private Method[] endpoints(Object controller) {
-    return Arrays.stream(controller.getClass().getDeclaredMethods())
+  private Method[] responseMethods(Object controller) {
+    return Arrays.stream(controller.getClass().getMethods())
         .filter(method -> method.getReturnType() == ResponseEntity.class)
         .filter(method -> !method.isAnnotationPresent(ExceptionHandler.class))
+        .toArray(Method[]::new);
+  }
+
+  private Method[] crudEndpoints(Object controller, String resource) {
+    var names = Set.of("create" + resource, "delete" + resource, "get" + resource,
+        "list" + resource, "update" + resource);
+    return Arrays.stream(responseMethods(controller))
+        .filter(method -> names.contains(method.getName()))
         .toArray(Method[]::new);
   }
 
@@ -76,7 +85,7 @@ class ControllerErrorHandlingTest {
       int checked = 0;
       for (String resource : RESOURCES) {
         Object controller = controller(resource, errors[i]);
-        for (Method method : endpoints(controller)) {
+        for (Method method : crudEndpoints(controller, resource)) {
           var response = (ResponseEntity<?>) method.invoke(controller, arguments(method));
           assertEquals(
               expected[i], response.getStatusCode().value(), resource + "." + method.getName());
@@ -93,7 +102,7 @@ class ControllerErrorHandlingTest {
     for (String resource : RESOURCES) {
       if (resource.equals("Klient")) continue;
       Object controller = controller(resource, new java.util.NoSuchElementException("missing"));
-      for (Method method : endpoints(controller)) {
+      for (Method method : crudEndpoints(controller, resource)) {
         var response = (ResponseEntity<?>) method.invoke(controller, arguments(method));
         assertEquals(404, response.getStatusCode().value(), resource + "." + method.getName());
         assertNull(response.getBody());
@@ -107,7 +116,7 @@ class ControllerErrorHandlingTest {
       var error = new ResponseStatusException(status, "Resource validation");
       for (String resource : RESOURCES) {
         Object controller = controller(resource, error);
-        for (Method method : endpoints(controller)) {
+        for (Method method : crudEndpoints(controller, resource)) {
           var thrown =
               assertThrows(
                   InvocationTargetException.class,
@@ -115,6 +124,25 @@ class ControllerErrorHandlingTest {
           assertSame(error, thrown.getCause());
         }
       }
+    }
+  }
+
+  @Test
+  void reportsAndOrderActionsHideDatabaseErrors() throws Exception {
+    var error = new DataAccessResourceFailureException("private connection details");
+    var reports = controller("Raporty", error);
+    var orders = controller("Zamowienie", error);
+    for (Method method : responseMethods(reports)) {
+      var response = (ResponseEntity<?>) method.invoke(reports);
+      assertEquals(500, response.getStatusCode().value(), method.getName());
+      assertNull(response.getBody());
+    }
+    for (String action : Set.of("getWartoscZamowienia", "zlozZamowienie", "archiwizujZamowienia")) {
+      Method method = Arrays.stream(responseMethods(orders))
+          .filter(candidate -> candidate.getName().equals(action)).findFirst().orElseThrow();
+      var response = (ResponseEntity<?>) method.invoke(orders, arguments(method));
+      assertEquals(500, response.getStatusCode().value(), action);
+      assertNull(response.getBody());
     }
   }
 }

@@ -14,6 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -21,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.*;
 import org.testcontainers.mariadb.MariaDBContainer;
 import pk.bd.apteka.dto.*;
+import pk.bd.apteka.security.SecurityActor;
 import pk.bd.apteka.service.*;
 
 @SpringBootTest
@@ -89,6 +91,72 @@ class ZamowienieServiceTest {
             .map(item -> item.getCenaJednostkowa().multiply(BigDecimal.valueOf(item.getIlosc())))
             .reduce(BigDecimal.ZERO, BigDecimal::add);
     assertEquals(0, expected.compareTo(order.getSumaCalkowita()));
+  }
+
+  @Test
+  void orderValueIsScopedToTheOwnerAndDistinguishesAnEmptyOrder() {
+    var client = new SecurityActor(TypKonta.KLIENT, 1, "KLIENT");
+    int empty = orderWithItems().getIdZamowienia();
+    try {
+      assertEquals(new BigDecimal("0.00"), orders.getWartosc(empty, client).getWartosc());
+      assertEquals(new BigDecimal("47.00"), orders.getWartosc(1, client).getWartosc());
+      assertEquals(new BigDecimal("53.19"), orders.getWartosc(2, ADMIN).getWartosc());
+      assertThrows(NoSuchElementException.class, () -> orders.getWartosc(2, client));
+      assertThrows(NoSuchElementException.class, () -> orders.getWartosc(Integer.MAX_VALUE, ADMIN));
+    } finally {
+      orders.delete(empty, ADMIN);
+    }
+  }
+
+  @Test
+  void placementChecksOwnershipAndRollsBackRejectedRequests() {
+    var client = new SecurityActor(TypKonta.KLIENT, 1, "KLIENT");
+    var value = new ZlozenieZamowienia().idKlienta(2).idAdresu(2).idProduktu(3)
+        .ilosc(1).metodaPlatnosci("KARTA");
+    assertRejected(AccessDeniedException.class, () -> orders.zloz(value, client));
+    value.idKlienta(1).idAdresu(1);
+    assertRejected(IllegalArgumentException.class, () -> orders.zloz(value, client));
+    value.idProduktu(1).ilosc(stock(1) + 1);
+    assertRejected(IllegalArgumentException.class, () -> orders.zloz(value, client));
+  }
+
+  @Test
+  void concurrentPlacementReturnsEachCallersOrderAndReservesStockOnce() throws Exception {
+    var client = new SecurityActor(TypKonta.KLIENT, 1, "KLIENT");
+    int before = stock(1);
+    var first = new ZlozenieZamowienia().idKlienta(1).idAdresu(1).idProduktu(1)
+        .ilosc(2).metodaPlatnosci("PLACEMENT_TEST_FIRST");
+    var second = new ZlozenieZamowienia().idKlienta(1).idAdresu(1).idProduktu(1)
+        .ilosc(3).metodaPlatnosci("PLACEMENT_TEST_SECOND");
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      var start = new CountDownLatch(1);
+      var firstResult = executor.submit(() -> {
+        start.await();
+        return orders.zloz(first, client).getIdZamowienia();
+      });
+      var secondResult = executor.submit(() -> {
+        start.await();
+        return orders.zloz(second, ADMIN).getIdZamowienia();
+      });
+      start.countDown();
+      int firstId = firstResult.get(10, TimeUnit.SECONDS);
+      int secondId = secondResult.get(10, TimeUnit.SECONDS);
+      assertNotEquals(firstId, secondId);
+      assertEquals("PLACEMENT_TEST_FIRST", jdbc.queryForObject(
+          "SELECT metoda_platnosci FROM Platnosc WHERE id_zamowienia=?", String.class, firstId));
+      assertEquals("PLACEMENT_TEST_SECOND", jdbc.queryForObject(
+          "SELECT metoda_platnosci FROM Platnosc WHERE id_zamowienia=?", String.class, secondId));
+      assertEquals(new BigDecimal("25.00"), orders.getWartosc(firstId, client).getWartosc());
+      assertEquals(new BigDecimal("37.50"), orders.getWartosc(secondId, client).getWartosc());
+      assertEquals(before - 5, stock(1));
+    } finally {
+      for (Integer id : jdbc.queryForList(
+          "SELECT id_zamowienia FROM Platnosc WHERE metoda_platnosci IN ('PLACEMENT_TEST_FIRST','PLACEMENT_TEST_SECOND')",
+          Integer.class)) {
+        orders.delete(id, ADMIN);
+      }
+    }
+    assertEquals(before, stock(1));
   }
 
   @Test
