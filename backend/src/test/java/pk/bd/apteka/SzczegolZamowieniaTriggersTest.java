@@ -3,16 +3,20 @@ package pk.bd.apteka;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.math.BigDecimal;
+import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.annotation.Propagation;
@@ -121,6 +125,55 @@ class SzczegolZamowieniaTriggersTest {
     // A historical fulfilled prescription remains attached to its original item.
     assertEquals(1, jdbc.queryForObject(
         "SELECT id_recepty FROM Szczegol_Zamowienia WHERE id_szczegolu=3", Integer.class));
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  void resetClearsLiveDataAndVersionHistoryOrRollsBackOnFailure() throws SQLException {
+    try (var resetDatabase = new MariaDBContainer("mariadb:11.4")) {
+      resetDatabase.start();
+      String url = resetDatabase.getJdbcUrl();
+      String username = resetDatabase.getUsername();
+      String password = resetDatabase.getPassword();
+      Flyway.configure().dataSource(url, username, password).load().migrate();
+
+      try (var connection = DriverManager.getConnection(url, username, password)) {
+        var resetJdbc = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
+        resetJdbc.update("UPDATE Produkt SET cena=cena+1 WHERE id_produktu=1");
+        resetJdbc.update("UPDATE Recepta SET kod_recepty='9876' WHERE id_recepty=1");
+        assertEquals(2, resetJdbc.queryForObject(
+            "SELECT COUNT(*) FROM Produkt FOR SYSTEM_TIME ALL WHERE id_produktu=1", Integer.class));
+        assertEquals(2, resetJdbc.queryForObject(
+            "SELECT COUNT(*) FROM Recepta FOR SYSTEM_TIME ALL WHERE id_recepty=1", Integer.class));
+
+        var tables = List.of("Platnosc", "Szczegol_Zamowienia", "Zamowienie", "Recepta", "Produkt",
+            "Dostawca", "Kategoria", "Adres_Klienta", "Klient",
+            "Recepta FOR SYSTEM_TIME ALL", "Produkt FOR SYSTEM_TIME ALL");
+        var countsBefore = tables.stream()
+            .map(table -> resetJdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class))
+            .toList();
+        var stockBefore = resetJdbc.queryForList("SELECT stan_magazynowy FROM Produkt ORDER BY id_produktu",
+            Integer.class);
+
+        resetJdbc.execute("CREATE TRIGGER reject_test_reset BEFORE DELETE ON Kategoria FOR EACH ROW"
+            + " SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Reset test failure'");
+        var error = assertThrows(DataAccessException.class, () -> resetJdbc.execute("CALL sp_wyczysc_baze()"));
+        assertEquals("45000", assertInstanceOf(SQLException.class, error.getMostSpecificCause()).getSQLState());
+        assertEquals(countsBefore, tables.stream()
+            .map(table -> resetJdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class))
+            .toList());
+        assertEquals(stockBefore, resetJdbc.queryForList(
+            "SELECT stan_magazynowy FROM Produkt ORDER BY id_produktu", Integer.class));
+        assertEquals(1, resetJdbc.queryForObject("SELECT @@foreign_key_checks", Integer.class));
+
+        resetJdbc.execute("DROP TRIGGER reject_test_reset");
+        resetJdbc.execute("CALL sp_wyczysc_baze()");
+        for (String table : tables) {
+          assertEquals(0, resetJdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class), table);
+        }
+        assertEquals(1, resetJdbc.queryForObject("SELECT @@foreign_key_checks", Integer.class));
+      }
+    }
   }
 
   @Test

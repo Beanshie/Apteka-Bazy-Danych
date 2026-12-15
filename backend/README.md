@@ -2,11 +2,10 @@
 
 ## Fresh MariaDB database
 
-Flyway initializes the ten InnoDB tables using `V01__init.sql`, then applies
-`V02__testData.sql` followed by V03 through V06. Configure the datasource
-and start the application to run Flyway. V05 can also apply to a database
-initialized with the committed V01–V04 migrations. Use a fresh database if
-you ran a development copy with a different V04 checksum.
+Flyway initializes the InnoDB schema using `V01__init.sql`, then applies
+`V02__testData.sql`, V03, and the consolidated V04. Configure the datasource
+and start the application to run Flyway. Use a fresh database if Flyway
+previously applied an older V01 or V04, or the separate V05 and V06 migrations.
 
 The Docker Compose MariaDB service persists its database in the `mariadb_data`
 volume. Restarting its container does not create an empty database.
@@ -17,10 +16,9 @@ Backend services and controllers implement the new schema (for example,
 ### Reporting views and order procedures
 
 Flyway applies [`V04__pozostale_triggery.sql`](src/main/resources/db/migration/V04__pozostale_triggery.sql)
-after V03. [V05](src/main/resources/db/migration/V05__raporty_i_operacje_zamowien.sql)
-updates the reporting views and adds the result and locking behavior for the
-order procedures used by the API. Customer ranking and category sales count
-paid, non-cancelled orders. The catalog, above-average prices, and unordered
+after V03. It installs the reporting views, order procedures, and archive
+tables. Customer ranking and category sales count paid, non-cancelled orders.
+The catalog, above-average prices, and unordered
 products reports use active products. Order summaries include pickups without
 an address and return `adres_dostawy` as null for those orders.
 
@@ -30,7 +28,12 @@ validates the prescription, sets the price snapshot, and updates stock and
 totals. `sp_archiwizuj_zamowienia` copies old order headers and item snapshots
 before deleting the live headers in the same transaction. V03 restores active
 reservations and the foreign keys remove live items and payments and clear
-prescription links. `sp_wyczysc_baze` is a SQL-only development reset routine.
+prescription links.
+
+In a disposable development database, `CALL sp_wyczysc_baze()` clears live
+order, customer, and catalog data, including all product and prescription
+version history. The reset rolls back every deletion if a statement fails.
+The procedure definer needs `DELETE HISTORY` on both versioned tables.
 
 ## OpenAPI contracts
 
