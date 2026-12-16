@@ -121,6 +121,9 @@ Check the current implementation, migrations, and tests when changing behavior.
   seed values stable. The order summary includes orders without customer
   addresses. `RaportyService` reads named projections
   from the views. Keep reports staff-only and apply the README role matrix.
+- `fn_laczne_wydatki_klienta` is SQL-only. Match the customer ranking's filters
+  for paid, non-cancelled orders and return `0.00` if no orders qualify. Its
+  precision accommodates totals across multiple orders.
 - `sp_zloz_zamowienie` relies on V03 for the price snapshot, prescription
   validation, stock, and totals while creating an order, one item, and a pending
   payment in one transaction. Return the ID from the call's result set. Client

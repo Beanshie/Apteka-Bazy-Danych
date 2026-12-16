@@ -5,7 +5,7 @@
 Flyway initializes the InnoDB schema using `V01__init.sql`, then applies
 `V02__testData.sql`, V03, and the consolidated V04. Configure the datasource
 and start the application to run Flyway. Use a fresh database if Flyway
-previously applied an older V01 or V04, or the separate V05 and V06 migrations.
+previously applied an older V01, V02, or V04, or the separate V05 and V06 migrations.
 
 The Docker Compose MariaDB service persists its database in the `mariadb_data`
 volume. Restarting its container does not create an empty database.
@@ -21,6 +21,9 @@ tables. Customer ranking and category sales count paid, non-cancelled orders.
 The catalog, above-average prices, and unordered
 products reports use active products. Order summaries include pickups without
 an address and return `adres_dostawy` as null for those orders.
+
+The SQL function `fn_laczne_wydatki_klienta(id_klienta)` sums the customer's
+paid, non-cancelled order totals and returns `0.00` if none qualify.
 
 `sp_zloz_zamowienie` creates a courier order, one item, and a pending payment
 in a single transaction and returns the new order ID after commit. V03

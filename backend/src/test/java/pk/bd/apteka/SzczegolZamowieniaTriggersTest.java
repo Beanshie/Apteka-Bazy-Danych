@@ -50,6 +50,15 @@ class SzczegolZamowieniaTriggersTest {
         Integer.class, cancelled ? "ANULOWANE" : "NOWE");
   }
 
+  private void orderWithPayment(int customer, String status, String total, String paymentStatus) {
+    int order = jdbc.queryForObject("""
+        INSERT INTO Zamowienie (id_klienta, sposob_dostawy, status_zamowienia, suma_calkowita)
+        VALUES (?, 'ODBIOR_OSOBISTY', ?, ?) RETURNING id_zamowienia
+        """, Integer.class, customer, status, new BigDecimal(total));
+    jdbc.update("INSERT INTO Platnosc (id_zamowienia, metoda_platnosci, status_platnosci) VALUES (?, 'BLIK', ?)",
+        order, paymentStatus);
+  }
+
   private int insert(int order, int product, int quantity, BigDecimal price) {
     return insert(order, product, quantity, price, null);
   }
@@ -225,6 +234,24 @@ class SzczegolZamowieniaTriggersTest {
     assertEquals(LocalDate.of(2026, 9, 30), prescription.getDataWystawienia());
     assertEquals(2, prescription.getIdZamowieniaRecepty());
     assertEquals("Test", prescription.getPowodOdrzucenia());
+  }
+
+  @Test
+  void customerSpendingSumsOnlyPaidNonCancelledOrders() {
+    int customer = jdbc.queryForObject("""
+        INSERT INTO Klient (imie, nazwisko, email, haslo)
+        VALUES ('Test', 'Wydatki', 'wydatki@example.test', 'unused') RETURNING id_klienta
+        """, Integer.class);
+
+    orderWithPayment(customer, "NOWE", "10.00", "OCZEKUJACA");
+    orderWithPayment(customer, "ANULOWANE", "20.00", "OPLACONA");
+    orderWithPayment(1, "OPLACONE", "30.00", "OPLACONA");
+    String spendingQuery = "SELECT fn_laczne_wydatki_klienta(?)";
+    assertEquals(new BigDecimal("0.00"), jdbc.queryForObject(spendingQuery, BigDecimal.class, customer));
+
+    orderWithPayment(customer, "OPLACONE", "75000000.12", "OPLACONA");
+    orderWithPayment(customer, "ZREALIZOWANE", "35000000.34", "OPLACONA");
+    assertEquals(new BigDecimal("110000000.46"), jdbc.queryForObject(spendingQuery, BigDecimal.class, customer));
   }
 
   @Test

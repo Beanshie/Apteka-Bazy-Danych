@@ -159,6 +159,26 @@ BEGIN
 END //
 DELIMITER ;
 
+-- Łączne wydatki klienta z opłaconych, nieanulowanych zamówień.
+DROP FUNCTION IF EXISTS fn_laczne_wydatki_klienta;
+
+DELIMITER //
+CREATE FUNCTION fn_laczne_wydatki_klienta(p_id_klienta INT)
+RETURNS DECIMAL(32, 2)
+NOT DETERMINISTIC
+READS SQL DATA
+BEGIN
+    RETURN (
+        SELECT COALESCE(SUM(z.suma_calkowita), 0.00)
+        FROM Zamowienie z
+        INNER JOIN Platnosc pl ON z.id_zamowienia = pl.id_zamowienia
+        WHERE z.id_klienta = p_id_klienta
+          AND z.status_zamowienia <> 'ANULOWANE'
+          AND pl.status_platnosci = 'OPLACONA'
+    );
+END //
+DELIMITER ;
+
 -- ---------------- 8. Procedura składowana - Składanie zamówienia z transakcją ----------------
 DROP PROCEDURE IF EXISTS sp_zloz_zamowienie;
 
