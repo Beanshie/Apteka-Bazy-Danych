@@ -271,8 +271,9 @@ class ServiceCleanupTest {
         () -> products.update(product.getIdProduktu(), productUpdate().nazwaProduktu(null)));
     assertRejected(DataIntegrityViolationException.class,
         () -> products.update(product.getIdProduktu(), productUpdate().nazwaProduktu("x".repeat(101))));
+    String existingEmail = jdbc.queryForObject("SELECT email FROM Pracownik WHERE id_pracownika=1", String.class);
     assertRejected(DataIntegrityViolationException.class,
-        () -> employees.update(employee.getIdPracownika(), employeeUpdate().email("admin_apteka@example.com")));
+        () -> employees.update(employee.getIdPracownika(), employeeUpdate().email(existingEmail)));
     assertRejected(DataIntegrityViolationException.class,
         () -> prescriptions.update(prescription.getIdRecepty(), prescriptionUpdate().kodRecepty(null), ADMIN));
     assertRejected(DataIntegrityViolationException.class,

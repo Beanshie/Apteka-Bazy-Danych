@@ -25,6 +25,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -37,7 +38,9 @@ import pk.bd.apteka.service.*;
 import tools.jackson.databind.ObjectMapper;
 
 /** Exercises actual ownership predicates, authorization locks and sessions together. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+    properties = "app.payment.simulation.enabled=true")
+@ActiveProfiles("dev")
 @Testcontainers(disabledWithoutDocker = true)
 class RbacOwnershipTest {
   @Container static final MariaDBContainer database = new MariaDBContainer("mariadb:11.4");
@@ -198,10 +201,79 @@ class RbacOwnershipTest {
     assertEquals(403, send("PUT", "/zamowienia/" + orderA.getIdZamowienia(), orderBody(a.getIdKlienta(), addressA.getIdAdresu(), "OPLACONE"), csrf).statusCode());
     assertEquals(404, send("DELETE", "/zamowienia/" + orderB.getIdZamowienia(), null, csrf).statusCode());
     assertEquals(404, send("POST", "/zamowienia/" + orderB.getIdZamowienia() + "/pozycje", Map.of("id_produktu", product), csrf).statusCode());
-    assertEquals(403, send("POST", "/platnosci", Map.of("id_zamowienia", orderA.getIdZamowienia(), "metoda_platnosci", "KARTA"), csrf).statusCode());
+    assertEquals(409, send("POST", "/platnosci", Map.of("id_zamowienia", orderA.getIdZamowienia(), "metoda_platnosci", "KARTA"), csrf).statusCode());
     assertEquals(403, send("PUT", "/platnosci/" + paymentA.getIdPlatnosci(), Map.of("id_zamowienia", orderA.getIdZamowienia(), "metoda_platnosci", "KARTA", "status_platnosci", "OPLACONA"), csrf).statusCode());
     assertEquals(403, send("DELETE", "/platnosci/" + paymentA.getIdPlatnosci(), null, csrf).statusCode());
     assertEquals(before, snapshot());
+  }
+
+  @Test
+  void mainSeedAccountsCanLogInWithTheDocumentedPassword() throws Exception {
+    login("PRACOWNIK", "t.zarzadca@apteka.pl", "haslo123");
+    login("KLIENT", "j.kowalski@example.com", "haslo123");
+  }
+
+  @Test
+  void customerCanRegisterAndSimulateOnlyAnEligibleOwnedPayment() throws Exception {
+    login("KLIENT", a.getEmail(), "secret");
+    int orderId = orderA.getIdZamowienia();
+    var pending = Map.of("id_zamowienia", orderId, "metoda_platnosci", "KARTA");
+    payments.delete(paymentA.getIdPlatnosci(), ADMIN);
+
+    assertEquals(404, send("POST", "/platnosci",
+        Map.of("id_zamowienia", orderB.getIdZamowienia(), "metoda_platnosci", "KARTA"), csrf).statusCode());
+    assertEquals(400, send("POST", "/platnosci",
+        Map.of("id_zamowienia", orderId, "metoda_platnosci", "KARTA", "status_platnosci", "OPLACONA"),
+        csrf).statusCode());
+    assertEquals(400, send("POST", "/platnosci",
+        Map.of("id_zamowienia", orderId, "metoda_platnosci", "KARTA", "data_platnosci", "2026-01-01T10:00:00Z"),
+        csrf).statusCode());
+
+    var created = send("POST", "/platnosci", pending, csrf);
+    assertEquals(201, created.statusCode(), created.body());
+    var payment = json.readTree(created.body());
+    assertEquals("OCZEKUJACA", payment.path("status_platnosci").asString());
+    assertTrue(payment.path("data_platnosci").isNull());
+    assertEquals(409, send("POST", "/platnosci", pending, csrf).statusCode());
+    assertEquals(404, send("POST", "/platnosci/" + paymentB.getIdPlatnosci() + "/symuluj-oplacenie",
+        null, csrf).statusCode());
+
+    String simulate = "/platnosci/" + payment.path("id_platnosci").asInt() + "/symuluj-oplacenie";
+    assertEquals(403, send("POST", simulate, null, null).statusCode());
+    var paid = send("POST", simulate, null, csrf);
+    assertEquals(200, paid.statusCode(), paid.body());
+    var confirmed = json.readTree(paid.body());
+    assertEquals("OPLACONA", confirmed.path("status_platnosci").asString());
+    assertTrue(confirmed.path("data_platnosci").asString().endsWith("Z"));
+    var retry = send("POST", simulate, null, csrf);
+    assertEquals(200, retry.statusCode(), retry.body());
+    assertEquals(confirmed, json.readTree(retry.body()));
+    assertEquals(Zamowienie.StatusZamowieniaEnum.OPLACONE, orders.get(orderId, ADMIN).getStatusZamowienia());
+    assertEquals(403, send("DELETE", "/zamowienia/" + orderId, null, csrf).statusCode());
+    assertEquals(409, send("POST", "/platnosci", pending, csrf).statusCode());
+  }
+
+  @Test
+  void simulationRejectsPaymentOnPickupAndWaitsForConcurrentCancellation() throws Exception {
+    login("KLIENT", a.getEmail(), "secret");
+    int orderId = orderA.getIdZamowienia();
+    int paymentId = paymentA.getIdPlatnosci();
+    String simulate = "/platnosci/" + paymentId + "/symuluj-oplacenie";
+    jdbc.update("UPDATE Platnosc SET metoda_platnosci='PRZY_ODBIORZE' WHERE id_platnosci=?", paymentId);
+    assertEquals(409, send("POST", simulate, null, csrf).statusCode());
+    jdbc.update("UPDATE Platnosc SET metoda_platnosci='KARTA' WHERE id_platnosci=?", paymentId);
+
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      var attempt = new TransactionTemplate(transactions).execute(transaction -> {
+        jdbc.update("UPDATE Zamowienie SET status_zamowienia='ANULOWANE' WHERE id_zamowienia=?", orderId);
+        var response = executor.submit(() -> send("POST", simulate, null, csrf));
+        assertThrows(TimeoutException.class, () -> response.get(200, TimeUnit.MILLISECONDS));
+        return response;
+      });
+      assertEquals(409, attempt.get(10, TimeUnit.SECONDS).statusCode());
+    }
+    assertEquals(Platnosc.StatusPlatnosciEnum.ANULOWANA, payments.get(paymentId, ADMIN).getStatusPlatnosci());
+    assertNull(payments.get(paymentId, ADMIN).getDataPlatnosci());
   }
 
   @Test

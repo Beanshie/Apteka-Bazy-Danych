@@ -12,6 +12,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.mock.env.MockEnvironment;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -39,7 +40,11 @@ class ControllerErrorHandlingTest {
               throw error;
             });
     Class<?> controller = Class.forName("pk.bd.apteka.controller." + resource + "Controller");
-    if (java.util.Set.of("Klient", "AdresKlienta", "Recepta", "Zamowienie", "SzczegolZamowienia", "Platnosc").contains(resource)) {
+    if (resource.equals("Platnosc")) {
+      return new PlatnoscController((pk.bd.apteka.service.PlatnoscService) service,
+          pk.bd.apteka.TestActors.currentAdmin(), new MockEnvironment(), false);
+    }
+    if (Set.of("Klient", "AdresKlienta", "Recepta", "Zamowienie", "SzczegolZamowienia").contains(resource)) {
       return controller.getConstructor(serviceType, pk.bd.apteka.security.CurrentActor.class)
           .newInstance(service, pk.bd.apteka.TestActors.currentAdmin());
     }

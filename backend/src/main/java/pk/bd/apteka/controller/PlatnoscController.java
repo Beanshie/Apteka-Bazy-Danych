@@ -4,6 +4,8 @@ import java.util.*;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.env.Environment;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.ResponseEntity;
@@ -19,10 +21,13 @@ public class PlatnoscController implements PlatnoscApi {
 
     private final PlatnoscService service;
     private final CurrentActor actors;
+    private final boolean simulationEnabled;
 
-    public PlatnoscController(PlatnoscService service, CurrentActor actors) {
+    public PlatnoscController(PlatnoscService service, CurrentActor actors, Environment environment,
+                              @Value("${app.payment.simulation.enabled:false}") boolean simulationEnabled) {
         this.service = service;
         this.actors = actors;
+        this.simulationEnabled = simulationEnabled && environment.matchesProfiles("dev");
     }
 
     @Override
@@ -32,7 +37,24 @@ public class PlatnoscController implements PlatnoscApi {
 
         } catch (NoSuchElementException error) {
             return ResponseEntity.notFound().build();
-        } catch (DataIntegrityViolationException error) {
+        } catch (DataIntegrityViolationException | PlatnoscService.PaymentConflictException error) {
+            return ResponseEntity.status(409).build();
+        } catch (IllegalArgumentException error) {
+            return ResponseEntity.badRequest().build();
+        } catch (DataAccessException error) {
+            LOGGER.error("Database operation failed", error);
+            return ResponseEntity.internalServerError().build();
+        }
+    }
+
+    @Override
+    public ResponseEntity<Platnosc> simulatePayment(Integer idPlatnosci) {
+        if (!simulationEnabled) return ResponseEntity.notFound().build();
+        try {
+            return ResponseEntity.ok(service.simulatePayment(idPlatnosci, actors.get()));
+        } catch (NoSuchElementException error) {
+            return ResponseEntity.notFound().build();
+        } catch (PlatnoscService.PaymentConflictException error) {
             return ResponseEntity.status(409).build();
         } catch (IllegalArgumentException error) {
             return ResponseEntity.badRequest().build();

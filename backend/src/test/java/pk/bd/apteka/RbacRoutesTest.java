@@ -155,7 +155,8 @@ class RbacRoutesTest {
           String path = route.path() + (List.of("GET", "PUT", "DELETE").contains(method) ? "/1" : "");
           String verb = read ? "GET" : method;
           boolean allowed = (read ? route.readers() : route.writers()).contains(role)
-              || (method.equals("POST") && route.path().equals("/klienci"));
+              || (method.equals("POST") && route.path().equals("/klienci"))
+              || (method.equals("POST") && route.path().equals("/platnosci") && role.equals("KLIENT"));
           int expected = allowed ? (method.equals("POST") ? 201 : method.equals("DELETE") ? 204 : 200)
               : role.equals("NONE") ? 401 : 403;
           var response = send(browser, verb, path, read || method.equals("DELETE") ? null : route.body(), csrf);
@@ -185,6 +186,19 @@ class RbacRoutesTest {
         assertEquals(403, send(browser, "POST", write.getKey(), write.getValue(), "invalid").statusCode());
         assertEquals(403, send(browser, "POST", write.getKey() + "?_csrf=" + csrf, write.getValue(), null).statusCode());
       }
+    }
+  }
+
+  @Test
+  void simulationRequiresAClientSessionAndIsDisabledByDefault() throws Exception {
+    String path = "/platnosci/1/symuluj-oplacenie";
+    try (var browser = browser()) {
+      assertEquals(401, send(browser, "POST", path, null, token(browser)).statusCode());
+      login(browser, "ADMIN");
+      assertEquals(403, send(browser, "POST", path, null, token(browser)).statusCode());
+      login(browser, "KLIENT");
+      assertEquals(403, send(browser, "POST", path, null, null).statusCode());
+      assertEquals(404, send(browser, "POST", path, null, token(browser)).statusCode());
     }
   }
 

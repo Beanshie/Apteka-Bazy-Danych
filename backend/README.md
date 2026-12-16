@@ -1,11 +1,13 @@
 # Apteka-Bazy-Danych
 
-## Fresh MariaDB database
+## MariaDB migrations
 
-Flyway initializes the InnoDB schema using `V01__init.sql`, then applies
-`V02__testData.sql`, V03, and the consolidated V04. Configure the datasource
-and start the application to run Flyway. Use a fresh database if Flyway
-previously applied an older V01, V02, or V04, or the separate V05 and V06 migrations.
+Configure the datasource and start the application to run Flyway. V01–V05 are
+the migrations from `main`. On an existing `main` database at V05, Flyway
+applies V06 for order and prescription rules and V07 for reports and routines.
+Fresh databases apply all seven migrations. Development databases initialized
+with the earlier consolidated branch migrations need a fresh schema because
+their Flyway history has different checksums.
 
 The Docker Compose MariaDB service persists its database in the `mariadb_data`
 volume. Restarting its container does not create an empty database.
@@ -15,8 +17,8 @@ Backend services and controllers implement the new schema (for example,
 
 ### Reporting views and order procedures
 
-Flyway applies [`V04__pozostale_triggery.sql`](src/main/resources/db/migration/V04__pozostale_triggery.sql)
-after V03. It installs the reporting views, order procedures, and archive
+Flyway applies [`V07__widoki_funkcje_procedury.sql`](src/main/resources/db/migration/V07__widoki_funkcje_procedury.sql)
+after V06. It installs the reporting views, order procedures, and archive
 tables. Customer ranking and category sales count paid, non-cancelled orders.
 The catalog, above-average prices, and unordered
 products reports use active products. Order summaries include pickups without
@@ -207,9 +209,25 @@ Configuration:
   same-site deployments; hosting the frontend on an unrelated site requires a
   separate cookie policy change.
 
-The existing seed password values do not provide a documented usable plaintext
-password. Create accounts with known passwords through the existing services or
-API when testing login; authentication tests create their own BCrypt-backed accounts.
+On a disposable database initialized by Flyway, the seed password is
+`haslo123`. For example, sign in as `PRACOWNIK` with
+`t.zarzadca@apteka.pl` or as `KLIENT` with `j.kowalski@example.com`.
+
+### Client checkout and demo payments
+
+After creating a `NOWE` order and its items, a client can register one payment
+with `POST /platnosci`. Send `id_zamowienia` and `metoda_platnosci` with the
+session and CSRF token. The server verifies ownership and creates an
+`OCZEKUJACA` payment with an empty payment date.
+
+To enable the local demo, start the backend with `SPRING_PROFILES_ACTIVE=dev`
+and `APP_PAYMENT_SIMULATION_ENABLED=true`. Start the frontend with
+`VITE_PAYMENT_SIMULATION_ENABLED=true`. For Spring Boot running directly with
+the default Vite proxy, set `SERVER_PORT=8081`. The frontend fetches a CSRF
+token before each API write. The client can then call
+`POST /platnosci/{id_platnosci}/symuluj-oplacenie` to confirm an eligible
+test payment. The server records the UTC payment time and commits
+`OPLACONA` and `OPLACONE` together. The simulator is disabled by default.
 
 Run `./mvnw -Dtest=AuthSessionTest,AuthSecurityTest,RbacRoutesTest,RbacOwnershipTest,ApiContextTest,SpringdocTest test`
 for sessions, cookies, CSRF, CORS, role permissions, ownership, and registration.
@@ -227,7 +245,7 @@ without it.
 | Addresses | Denied | Own CRUD | CRUD | CRUD | CRUD |
 | Prescriptions | Denied | Own, restricted | CRUD | CRUD | CRUD |
 | Orders and items | Denied | Own, restricted | CRUD | CRUD | CRUD |
-| Payments | Denied | Read own | CRUD | CRUD | CRUD |
+| Payments | Denied | Read own, create pending, confirm in demo | CRUD | CRUD | CRUD |
 | Employee accounts | Denied | Denied | Denied | Denied | CRUD |
 | Customer ranking, category sales, above-average prices, unordered products | Denied | Denied | Denied | Read | Read |
 | Catalog, prescription orders, order summaries | Denied | Denied | Read | Read | Read |

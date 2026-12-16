@@ -85,7 +85,12 @@ Check the current implementation, migrations, and tests when changing behavior.
   protected and scope it to the caller's own profile for a `KLIENT` session.
 - Enforce the README permission matrix: managers/admins mutate catalog and suppliers;
   pharmacists/managers/admins handle operational data; only admins manage employees.
-  Clients read only their own payments. Only the client or ADMIN changes client passwords.
+  Clients read their own payments and create one pending payment for an owned
+  NOWE order. Only the client or ADMIN changes client passwords.
+- Client payment creation locks the parent and accepts only OCZEKUJACA with a
+  null payment date. Keep payment PUT/DELETE staff-only. The dedicated demo POST
+  requires the dev profile and explicit opt-in. It locks the order before the
+  payment and commits OPLACONE and OPLACONA together using a server UTC timestamp.
 - Client reads and collections must use ownership predicates. Reject foreign owner
   fields/filters with 403; individual foreign records return 404. Clients create
   NOWE orders and change/delete orders/items only while NOWE; cancellation preserves
@@ -114,12 +119,12 @@ Check the current implementation, migrations, and tests when changing behavior.
 - Add new numbered Flyway migrations for database changes. Do not rewrite
   migrations already applied to a database or repair checksums to hide changes.
   Keep migrations compatible with MariaDB and the existing InnoDB constraints.
-  The consolidated V01–V04 sequence applies to fresh databases. Databases
-  with an older V04 checksum or the separate V05 and V06 history require a
-  fresh database to use this sequence.
-- V04 installs reporting views, order procedures, and archive tables. Keep
-  seed values stable. The order summary includes orders without customer
-  addresses. `RaportyService` reads named projections
+  Preserve V01–V05 from main. V06 replaces the order header validation and
+  cancellation triggers and adds the prescription order-link triggers. V07
+  installs reporting views, order procedures, and archive tables. Databases
+  with the earlier consolidated branch history require a fresh development schema.
+- Keep seed values stable when installing V07. The order summary includes
+  orders without customer addresses. `RaportyService` reads named projections
   from the views. Keep reports staff-only and apply the README role matrix.
 - `fn_laczne_wydatki_klienta` is SQL-only. Match the customer ranking's filters
   for paid, non-cancelled orders and return `0.00` if no orders qualify. Its
@@ -137,9 +142,9 @@ Check the current implementation, migrations, and tests when changing behavior.
   `sp_wyczysc_baze` is a SQL-only development reset. It deletes live data and
   product and prescription history in one transaction with foreign-key checks
   enabled. The procedure definer needs `DELETE HISTORY` on both versioned tables.
-- `V03__szczegol_zamowienia_triggers.sql` owns item price defaults, insert/update
-  prescription validation, stock changes, order totals, delivery and ownership
-  validation, and payment status updates on cancellation. Mutations rely on these
+- V03 owns item price defaults, insert/update prescription validation, stock
+  changes, and order totals. V06 implements delivery and ownership validation
+  and payment status updates on cancellation. Mutations rely on these
   checks inside their SQL statements. Do not duplicate database validation or
   stock/total updates in Java services.
 - Header triggers require an owned address for KURIER and a nonblank pickup point

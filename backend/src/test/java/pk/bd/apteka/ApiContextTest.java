@@ -23,6 +23,6 @@ class ApiContextTest {
             .filter(
                 method -> method.getBeanType().getPackageName().equals("pk.bd.apteka.controller"))
             .count();
-    assertEquals(64, operations);
+    assertEquals(65, operations);
   }
 }

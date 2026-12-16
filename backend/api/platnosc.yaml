@@ -4,7 +4,8 @@ info:
   version: 2.0.0
   description: >-
     Jedna płatność na zamówienie (unikalne id_zamowienia). KLIENT odczytuje wyłącznie płatności
-    własnych zamówień. Tworzenie, aktualizacja i usuwanie: personel. Wszystkie operacje POST,
+    własnych zamówień i może utworzyć oczekującą płatność dla własnego zamówienia NOWE.
+    Aktualizacja i usuwanie są dostępne dla personelu. Wszystkie operacje POST,
     PUT i DELETE wymagają nagłówka X-CSRF-TOKEN z GET /auth/csrf oraz ciasteczka tej samej
     sesji.
 servers:
@@ -52,6 +53,7 @@ paths:
       - Platnosc
       operationId: createPlatnosc
       summary: Utworzenie — Platnosc
+      description: Klient może podać status OCZEKUJACA lub go pominąć. Data płatności klienta musi być pusta.
       responses:
         '403':
           description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
@@ -170,6 +172,44 @@ paths:
         '204':
           description: Usunięto zasób lub zasób już nie istnieje.
       description: Usuwa wskazany zasób.
+  /platnosci/{id_platnosci}/symuluj-oplacenie:
+    post:
+      tags:
+      - Platnosc
+      operationId: simulatePayment
+      summary: Symulacja opłacenia zamówienia
+      description: >-
+        Dostępna w środowisku deweloperskim po włączeniu symulacji. Klient może
+        opłacić własną oczekującą płatność online za zamówienie NOWE. Serwer
+        ustawia statusy OPLACONA i OPLACONE oraz zapisuje datę w UTC.
+      parameters:
+      - $ref: "#/components/parameters/CsrfHeader"
+      - name: id_platnosci
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int32
+          minimum: 1
+      responses:
+        '200':
+          description: Zapisana płatność po symulacji.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Platnosc'
+        '400':
+          description: Niepoprawny identyfikator płatności.
+        '401':
+          description: Brak autoryzacji.
+        '403':
+          description: Brak uprawnień lub brak poprawnego nagłówka CSRF.
+        '404':
+          description: Płatność niedostępna lub symulacja wyłączona.
+        '409':
+          description: Metoda płatności, status płatności lub stan zamówienia blokują symulację.
+        '500':
+          description: Wewnętrzny błąd serwera.
 components:
   securitySchemes:
     sessionCookie:

@@ -119,6 +119,9 @@ public class SecurityConfig {
                 .hasAnyRole("KIEROWNIK", "ADMIN")
             .requestMatchers(HttpMethod.GET, "/platnosci", "/platnosci/*")
                 .hasAnyRole("KLIENT", "FARMACEUTA", "KIEROWNIK", "ADMIN")
+            .requestMatchers(HttpMethod.POST, "/platnosci")
+                .hasAnyRole("KLIENT", "FARMACEUTA", "KIEROWNIK", "ADMIN")
+            .requestMatchers(HttpMethod.POST, "/platnosci/*/symuluj-oplacenie").hasRole("KLIENT")
             .requestMatchers("/platnosci", "/platnosci/*").hasAnyRole("FARMACEUTA", "KIEROWNIK", "ADMIN")
             .requestMatchers(HttpMethod.GET, "/raporty/ranking-klientow", "/raporty/sprzedaz-wg-kategorii",
                 "/raporty/produkty-drozsze-od-sredniej", "/raporty/niezamawiane-produkty")

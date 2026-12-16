@@ -144,12 +144,20 @@ class SzczegolZamowieniaTriggersTest {
       String url = resetDatabase.getJdbcUrl();
       String username = resetDatabase.getUsername();
       String password = resetDatabase.getPassword();
-      Flyway.configure().dataSource(url, username, password).load().migrate();
+      assertEquals(5, Flyway.configure().dataSource(url, username, password).target("5").load()
+          .migrate().migrationsExecuted);
 
       try (var connection = DriverManager.getConnection(url, username, password)) {
         var resetJdbc = new JdbcTemplate(new SingleConnectionDataSource(connection, true));
         resetJdbc.update("UPDATE Produkt SET cena=cena+1 WHERE id_produktu=1");
         resetJdbc.update("UPDATE Recepta SET kod_recepty='9876' WHERE id_recepty=1");
+        var upgrade = Flyway.configure().dataSource(url, username, password).load();
+        assertEquals(2, upgrade.migrate().migrationsExecuted);
+        upgrade.validate();
+        assertEquals(new BigDecimal("13.50"), resetJdbc.queryForObject(
+            "SELECT cena FROM Produkt WHERE id_produktu=1", BigDecimal.class));
+        assertEquals("9876", resetJdbc.queryForObject(
+            "SELECT kod_recepty FROM Recepta WHERE id_recepty=1", String.class));
         assertEquals(2, resetJdbc.queryForObject(
             "SELECT COUNT(*) FROM Produkt FOR SYSTEM_TIME ALL WHERE id_produktu=1", Integer.class));
         assertEquals(2, resetJdbc.queryForObject(
@@ -225,7 +233,8 @@ class SzczegolZamowieniaTriggersTest {
     assertEquals(List.of(8, 10), reports.niezamawianeProdukty().stream().map(row -> row.getIdProduktu()).toList());
     var catalog = reports.katalogProduktow();
     assertEquals(9, catalog.size());
-    assertNull(catalog.getFirst().getZdjeciaUrl());
+    assertEquals("/images/paracetamol-polfa-500mg.png", catalog.stream()
+        .filter(row -> row.getIdProduktu() == 1).findFirst().orElseThrow().getZdjeciaUrl());
 
     var prescription = reports.zamowieniaRx().stream()
         .filter(row -> row.getIdZamowienia() == 2).findFirst().orElseThrow();
