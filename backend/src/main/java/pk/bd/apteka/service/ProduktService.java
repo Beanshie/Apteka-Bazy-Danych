@@ -33,6 +33,7 @@ public class ProduktService {
             return jdbc.queryForObject(
                     "SELECT"
                             + " id_produktu,id_kategorii,id_dostawcy,nazwa_produktu,cena,stan_magazynowy,wymaga_recepty"
+                            + ",zdjecia_url,skladniki_aktywne,dawkowanie,opis,aktywny"
                             + " FROM Produkt WHERE id_produktu=:id",
                     new MapSqlParameterSource().addValue("id", id).getValues(),
                     new BeanPropertyRowMapper<>(Produkt.class));
@@ -46,6 +47,7 @@ public class ProduktService {
                 new StringBuilder(
                         "SELECT"
                                 + " id_produktu,id_kategorii,id_dostawcy,nazwa_produktu,cena,stan_magazynowy,wymaga_recepty"
+                                + ",zdjecia_url,skladniki_aktywne,dawkowanie,opis,aktywny"
                                 + " FROM Produkt WHERE 1=1");
         Map<String, Object> parameters = new LinkedHashMap<>();
         if (idKategorii != null) {
@@ -72,13 +74,19 @@ public class ProduktService {
                 "stan_magazynowy", value.getStanMagazynowy() == null ? 0 : value.getStanMagazynowy());
         parameters.put(
                 "wymaga_recepty", value.getWymagaRecepty() != null && value.getWymagaRecepty());
+        parameters.put("zdjecia_url", value.getZdjeciaUrl());
+        parameters.put("skladniki_aktywne", value.getSkladnikiAktywne());
+        parameters.put("dawkowanie", value.getDawkowanie());
+        parameters.put("opis", value.getOpis());
+        parameters.put("aktywny", value.getAktywny() == null || value.getAktywny());
         var key = new GeneratedKeyHolder();
         try {
             jdbc.update(
                     "INSERT INTO Produkt"
-                            + " (id_kategorii,id_dostawcy,nazwa_produktu,cena,stan_magazynowy,wymaga_recepty)"
-                            + " VALUES"
-                            + " (:id_kategorii,:id_dostawcy,:nazwa_produktu,:cena,:stan_magazynowy,:wymaga_recepty)",
+                            + " (id_kategorii,id_dostawcy,nazwa_produktu,cena,stan_magazynowy,wymaga_recepty,"
+                            + "zdjecia_url,skladniki_aktywne,dawkowanie,opis,aktywny) VALUES"
+                            + " (:id_kategorii,:id_dostawcy,:nazwa_produktu,:cena,:stan_magazynowy,:wymaga_recepty,"
+                            + ":zdjecia_url,:skladniki_aktywne,:dawkowanie,:opis,:aktywny)",
                     new MapSqlParameterSource(parameters),
                     key,
                     new String[]{"id_produktu"});
@@ -102,11 +110,18 @@ public class ProduktService {
         parameters.put("cena", value.getCena());
         parameters.put("stan_magazynowy", value.getStanMagazynowy());
         parameters.put("wymaga_recepty", value.getWymagaRecepty());
+        parameters.put("zdjecia_url", value.getZdjeciaUrl());
+        parameters.put("skladniki_aktywne", value.getSkladnikiAktywne());
+        parameters.put("dawkowanie", value.getDawkowanie());
+        parameters.put("opis", value.getOpis());
+        parameters.put("aktywny", value.getAktywny());
         parameters.put("_id", id);
         int rows = jdbc.update(
                 "UPDATE Produkt SET"
                         + " id_kategorii=:id_kategorii,id_dostawcy=:id_dostawcy,nazwa_produktu=:nazwa_produktu,"
                         + "cena=:cena,stan_magazynowy=:stan_magazynowy,wymaga_recepty=:wymaga_recepty"
+                        + ",zdjecia_url=:zdjecia_url,skladniki_aktywne=:skladniki_aktywne,dawkowanie=:dawkowanie,"
+                        + "opis=:opis,aktywny=COALESCE(:aktywny,aktywny)"
                         + " WHERE id_produktu=:_id",
                 new MapSqlParameterSource(parameters));
         if (rows == 0) throw new NoSuchElementException("Nie znaleziono rekordu");

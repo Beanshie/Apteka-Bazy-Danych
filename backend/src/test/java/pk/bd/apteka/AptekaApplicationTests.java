@@ -1,5 +1,7 @@
 package pk.bd.apteka;
 
+import static pk.bd.apteka.TestActors.ADMIN;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.*;
@@ -32,12 +34,12 @@ class AptekaApplicationTests {
   @Autowired JdbcTemplate jdbc;
 
   private Zamowienie orderWithItem(int product, int quantity) {
-    var order = orders.create(new ZamowienieCreate(1, 1));
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1), ADMIN);
     try {
-      items.create(new SzczegolZamowieniaCreate(product).ilosc(quantity), order.getIdZamowienia());
-      return orders.get(order.getIdZamowienia());
+      items.create(new SzczegolZamowieniaCreate(product).ilosc(quantity), order.getIdZamowienia(), ADMIN);
+      return orders.get(order.getIdZamowienia(), ADMIN);
     } catch (RuntimeException error) {
-      orders.delete(order.getIdZamowienia());
+      orders.delete(order.getIdZamowienia(), ADMIN);
       throw error;
     }
   }
@@ -54,23 +56,23 @@ class AptekaApplicationTests {
     try {
       assertEquals(stock - 2, stock());
       assertEquals(0, new java.math.BigDecimal("25.00").compareTo(order.getSumaCalkowita()));
-      assertEquals(1, items.list(order.getIdZamowienia()).size());
+      assertEquals(1, items.list(order.getIdZamowienia(), ADMIN).size());
     } finally {
-      orders.delete(order.getIdZamowienia());
+      orders.delete(order.getIdZamowienia(), ADMIN);
     }
     assertEquals(stock, stock());
   }
 
   @Test
   void invalidItemRequestPreservesItsOrder() {
-    var order = orders.create(new ZamowienieCreate(1, 1));
+    var order = orders.create(new ZamowienieCreate(1).idAdresu(1), ADMIN);
     int id = order.getIdZamowienia();
     try {
       assertThrows(IllegalArgumentException.class,
-          () -> items.create(new SzczegolZamowieniaCreate(3), id));
-      assertEquals(order, orders.get(id));
-      assertTrue(items.list(id).isEmpty());
-    } finally { orders.delete(id); }
+          () -> items.create(new SzczegolZamowieniaCreate(3), id, ADMIN));
+      assertEquals(order, orders.get(id, ADMIN));
+      assertTrue(items.list(id, ADMIN).isEmpty());
+    } finally { orders.delete(id, ADMIN); }
   }
 
 
@@ -87,7 +89,7 @@ class AptekaApplicationTests {
           new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder()
               .matches("password123", hash));
     } finally {
-      customers.delete(customer.getIdKlienta());
+      customers.delete(customer.getIdKlienta(), ADMIN);
     }
   }
 
@@ -118,7 +120,7 @@ class AptekaApplicationTests {
         assertEquals(1, successful.size());
         assertEquals(0, stock());
       } finally {
-        for (var order : successful) orders.delete(order.getIdZamowienia());
+        for (var order : successful) orders.delete(order.getIdZamowienia(), ADMIN);
       }
     }
     assertEquals(stock, stock());
@@ -136,7 +138,7 @@ class AptekaApplicationTests {
               .idKlienta(1)
               .idAdresu(1)
 
-              .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.ANULOWANE));
+              .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.ANULOWANE), ADMIN);
       assertEquals(initial, stock());
       orders.update(
           id,
@@ -144,10 +146,10 @@ class AptekaApplicationTests {
               .idKlienta(1)
               .idAdresu(1)
 
-              .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.NOWE));
+              .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.NOWE), ADMIN);
       assertEquals(initial - 2, stock());
     } finally {
-      orders.delete(id);
+      orders.delete(id, ADMIN);
     }
     assertEquals(initial, stock());
   }
@@ -156,21 +158,21 @@ class AptekaApplicationTests {
   void headerChangesPreserveExistingPriceSnapshotsAndItems() {
     var order = orderWithItem(1, 2);
     int id = order.getIdZamowienia();
-    var before = items.list(id);
+    var before = items.list(id, ADMIN);
     var price = before.getFirst().getCenaJednostkowa();
     int reserved = stock();
     try {
       jdbc.update("UPDATE Produkt SET cena=cena+1 WHERE id_produktu=1");
       var updated = orders.update(id, new ZamowienieUpdate().idKlienta(1).idAdresu(5)
-          .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.OPLACONE));
-      assertEquals(before, items.list(id));
+          .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.OPLACONE), ADMIN);
+      assertEquals(before, items.list(id, ADMIN));
       assertEquals(order.getSumaCalkowita(), updated.getSumaCalkowita());
       assertEquals(order.getDataZamowienia(), updated.getDataZamowienia());
       assertEquals(reserved, stock());
-      assertTrue(orders.list(1, "OPLACONE").contains(updated));
+      assertTrue(orders.list(1, "OPLACONE", ADMIN).contains(updated));
     } finally {
       jdbc.update("UPDATE Produkt SET cena=? WHERE id_produktu=1", price);
-      orders.delete(id);
+      orders.delete(id, ADMIN);
     }
   }
 
@@ -179,16 +181,16 @@ class AptekaApplicationTests {
   void failedHeaderUpdatePreservesItemsStatusTotalAndStock() {
     var order = orderWithItem(1, 2);
     int id = order.getIdZamowienia();
-    var before = items.list(id);
+    var before = items.list(id, ADMIN);
     int reserved = stock();
     try {
       assertThrows(IllegalArgumentException.class,
           () -> orders.update(id, new ZamowienieUpdate().idKlienta(1).idAdresu(2)
-              .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.ANULOWANE)));
-      assertEquals(order, orders.get(id));
-      assertEquals(before, items.list(id));
+              .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.ANULOWANE), ADMIN));
+      assertEquals(order, orders.get(id, ADMIN));
+      assertEquals(before, items.list(id, ADMIN));
       assertEquals(reserved, stock());
-    } finally { orders.delete(id); }
+    } finally { orders.delete(id, ADMIN); }
   }
 
 
@@ -197,20 +199,20 @@ class AptekaApplicationTests {
   @Test
   void quantityEditPreservesSnapshotAndRejectsWrongParent() {
     var order = orderWithItem(1, 1);
-    int id = order.getIdZamowienia(), line = items.list(order.getIdZamowienia()).getFirst().getIdSzczegolu();
-    var price = items.list(order.getIdZamowienia()).getFirst().getCenaJednostkowa();
+    int id = order.getIdZamowienia(), line = items.list(order.getIdZamowienia(), ADMIN).getFirst().getIdSzczegolu();
+    var price = items.list(order.getIdZamowienia(), ADMIN).getFirst().getCenaJednostkowa();
     jdbc.update("UPDATE Produkt SET cena=99.00 WHERE id_produktu=1");
     try {
-      items.update(line, new SzczegolZamowieniaUpdate().idProduktu(1).ilosc(2), id);
+      items.update(line, new SzczegolZamowieniaUpdate().idProduktu(1).ilosc(2), id, ADMIN);
       assertEquals(
           0,
           price
               .multiply(new java.math.BigDecimal("2"))
-              .compareTo(orders.get(id).getSumaCalkowita()));
-      assertThrows(RuntimeException.class, () -> items.get(line, 1));
+              .compareTo(orders.get(id, ADMIN).getSumaCalkowita()));
+      assertThrows(RuntimeException.class, () -> items.get(line, 1, ADMIN));
     } finally {
       jdbc.update("UPDATE Produkt SET cena=? WHERE id_produktu=1", price);
-      orders.delete(id);
+      orders.delete(id, ADMIN);
     }
   }
 
@@ -247,7 +249,7 @@ class AptekaApplicationTests {
     var category =
         categories.create(new KategoriaCreate().nazwaKategorii("Refactor category").opis("old"));
     var supplier = suppliers.create(new DostawcaCreate("Refactor supplier"));
-    var employeeRequest = new PracownikCreate("refactor-user", "secret123", "Jan", "Nowak");
+    var employeeRequest = new PracownikCreate("refactor-user@example.com", "secret123", "Jan", "Nowak");
     var employee = employees.create(employeeRequest);
     try {
       assertNull(
@@ -271,7 +273,7 @@ class AptekaApplicationTests {
       employees.update(
           employee.getIdPracownika(),
           new PracownikUpdate()
-              .login(employee.getLogin())
+              .email(employee.getEmail())
               .imie(employee.getImie())
               .nazwisko(employee.getNazwisko())
               .rola(PracownikUpdate.RolaEnum.KIEROWNIK)
@@ -303,40 +305,40 @@ class AptekaApplicationTests {
 
   @Test
   void relatedResourcesMapEnumsTimestampsAndMissingDeletes() {
-    var address = addresses.create(new AdresKlientaCreate(1, "Testowa", "1", "00-001", "Warszawa"));
-    var prescription = prescriptions.create(new ReceptaCreate(1, "ref-rx", "12345678901"));
+    var address = addresses.create(new AdresKlientaCreate(1, "Testowa", "1", "00-001", "Warszawa"), ADMIN);
+    var prescription = prescriptions.create(new ReceptaCreate(1, "0113", "12345678901"), ADMIN);
     var order = orderWithItem(1, 1);
-    var payment = payments.create(new PlatnoscCreate(order.getIdZamowienia(), "KARTA"));
+    var payment = payments.create(new PlatnoscCreate(order.getIdZamowienia(), "KARTA"), ADMIN);
     try {
-      assertEquals(1, addresses.get(address.getIdAdresu()).getIdKlienta());
+      assertEquals(1, addresses.get(address.getIdAdresu(), ADMIN).getIdKlienta());
       assertNotNull(prescription.getStatusRecepty());
       assertEquals(java.time.ZoneOffset.UTC, order.getDataZamowienia().getOffset());
-      assertNull(items.list(order.getIdZamowienia()).getFirst().getIdRecepty());
+      assertNull(items.list(order.getIdZamowienia(), ADMIN).getFirst().getIdRecepty());
       assertEquals(
           0,
           new java.math.BigDecimal("12.50")
-              .compareTo(items.list(order.getIdZamowienia()).getFirst().getCenaJednostkowa()));
+              .compareTo(items.list(order.getIdZamowienia(), ADMIN).getFirst().getCenaJednostkowa()));
       assertNotNull(payment.getStatusPlatnosci());
-      assertFalse(payments.list(order.getIdZamowienia()).isEmpty());
-      assertFalse(prescriptions.list(1, null, null).isEmpty());
-      assertFalse(addresses.list(1).isEmpty());
+      assertFalse(payments.list(order.getIdZamowienia(), ADMIN).isEmpty());
+      assertFalse(prescriptions.list(1, null, null, ADMIN).isEmpty());
+      assertFalse(addresses.list(1, ADMIN).isEmpty());
       int stock = stock();
-      var total = orders.get(order.getIdZamowienia()).getSumaCalkowita();
-      items.delete(Integer.MAX_VALUE, order.getIdZamowienia());
+      var total = orders.get(order.getIdZamowienia(), ADMIN).getSumaCalkowita();
+      items.delete(Integer.MAX_VALUE, order.getIdZamowienia(), ADMIN);
       assertEquals(stock, stock());
-      assertEquals(total, orders.get(order.getIdZamowienia()).getSumaCalkowita());
-      assertThrows(NoSuchElementException.class, () -> items.delete(1, Integer.MAX_VALUE));
+      assertEquals(total, orders.get(order.getIdZamowienia(), ADMIN).getSumaCalkowita());
+      assertThrows(NoSuchElementException.class, () -> items.delete(1, Integer.MAX_VALUE, ADMIN));
     } finally {
-      payments.delete(payment.getIdPlatnosci());
-      payments.delete(payment.getIdPlatnosci());
-      orders.delete(order.getIdZamowienia());
+      payments.delete(payment.getIdPlatnosci(), ADMIN);
+      payments.delete(payment.getIdPlatnosci(), ADMIN);
+      orders.delete(order.getIdZamowienia(), ADMIN);
       int released = stock();
-      orders.delete(order.getIdZamowienia());
+      orders.delete(order.getIdZamowienia(), ADMIN);
       assertEquals(released, stock());
-      addresses.delete(address.getIdAdresu());
-      addresses.delete(address.getIdAdresu());
-      prescriptions.delete(prescription.getIdRecepty());
-      prescriptions.delete(prescription.getIdRecepty());
+      addresses.delete(address.getIdAdresu(), ADMIN);
+      addresses.delete(address.getIdAdresu(), ADMIN);
+      prescriptions.delete(prescription.getIdRecepty(), ADMIN);
+      prescriptions.delete(prescription.getIdRecepty(), ADMIN);
     }
   }
 
@@ -350,14 +352,14 @@ class AptekaApplicationTests {
     var order = orderWithItem(4, 1);
     int orderId = order.getIdZamowienia();
     try {
-      var added = items.create(new SzczegolZamowieniaCreate(1), orderId);
+      var added = items.create(new SzczegolZamowieniaCreate(1), orderId, ADMIN);
       assertEquals(1, added.getIlosc());
       assertEquals(initialFirst - 1, stock());
       var changed =
           items.update(
               added.getIdSzczegolu(),
               new SzczegolZamowieniaUpdate().idProduktu(2).ilosc(2),
-              orderId);
+              orderId, ADMIN);
       assertEquals(0, secondPrice.compareTo(changed.getCenaJednostkowa()));
       assertEquals(initialFirst, stock());
       assertEquals(initialSecond - 2, products.get(2).getStanMagazynowy());
@@ -366,28 +368,28 @@ class AptekaApplicationTests {
           order
               .getSumaCalkowita()
               .add(secondPrice.multiply(java.math.BigDecimal.valueOf(2)))
-              .compareTo(orders.get(orderId).getSumaCalkowita()));
-      items.delete(changed.getIdSzczegolu(), orderId);
+              .compareTo(orders.get(orderId, ADMIN).getSumaCalkowita()));
+      items.delete(changed.getIdSzczegolu(), orderId, ADMIN);
       assertEquals(initialSecond, products.get(2).getStanMagazynowy());
-      assertEquals(order.getSumaCalkowita(), orders.get(orderId).getSumaCalkowita());
+      assertEquals(order.getSumaCalkowita(), orders.get(orderId, ADMIN).getSumaCalkowita());
       orders.update(
           orderId,
           new ZamowienieUpdate()
               .idKlienta(1)
               .idAdresu(1)
 
-              .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.ANULOWANE));
-      var cancelledItem = items.create(new SzczegolZamowieniaCreate(2), orderId);
+              .statusZamowienia(ZamowienieUpdate.StatusZamowieniaEnum.ANULOWANE), ADMIN);
+      var cancelledItem = items.create(new SzczegolZamowieniaCreate(2), orderId, ADMIN);
       items.update(
           cancelledItem.getIdSzczegolu(),
           new SzczegolZamowieniaUpdate().idProduktu(2).ilosc(3),
-          orderId);
+          orderId, ADMIN);
       assertEquals(initialFirst, stock());
       assertEquals(initialSecond, products.get(2).getStanMagazynowy());
-      items.delete(cancelledItem.getIdSzczegolu(), orderId);
+      items.delete(cancelledItem.getIdSzczegolu(), orderId, ADMIN);
       assertEquals(initialSecond, products.get(2).getStanMagazynowy());
     } finally {
-      orders.delete(orderId);
+      orders.delete(orderId, ADMIN);
     }
     assertEquals(initialFirst, stock());
     assertEquals(initialSecond, products.get(2).getStanMagazynowy());
@@ -397,34 +399,34 @@ class AptekaApplicationTests {
   void failedItemMutationsRollBackStockItemsAndTotals() {
     var order = orderWithItem(1, 1);
     int orderId = order.getIdZamowienia();
-    int lineId = items.list(order.getIdZamowienia()).getFirst().getIdSzczegolu();
+    int lineId = items.list(order.getIdZamowienia(), ADMIN).getFirst().getIdSzczegolu();
     int reservedStock = stock();
     int prescriptionStock = products.get(3).getStanMagazynowy();
     try {
       assertThrows(
           IllegalArgumentException.class,
-          () -> items.create(new SzczegolZamowieniaCreate(3), orderId));
+          () -> items.create(new SzczegolZamowieniaCreate(3), orderId, ADMIN));
       assertThrows(
           IllegalArgumentException.class,
           () ->
-              items.update(lineId, new SzczegolZamowieniaUpdate().idProduktu(3).ilosc(1), orderId));
+              items.update(lineId, new SzczegolZamowieniaUpdate().idProduktu(3).ilosc(1), orderId, ADMIN));
       assertThrows(
           IllegalArgumentException.class,
-          () -> items.create(new SzczegolZamowieniaCreate(1).ilosc(0), orderId));
+          () -> items.create(new SzczegolZamowieniaCreate(1).ilosc(0), orderId, ADMIN));
       assertThrows(
           IllegalArgumentException.class,
           () ->
               items.update(
                   lineId,
                   new SzczegolZamowieniaUpdate().idProduktu(1).ilosc(Integer.MAX_VALUE),
-                  orderId));
+                  orderId, ADMIN));
       assertEquals(reservedStock, stock());
       assertEquals(prescriptionStock, products.get(3).getStanMagazynowy());
-      assertEquals(1, items.list(orderId).size());
-      assertEquals(1, items.get(lineId, orderId).getIdProduktu());
-      assertEquals(order.getSumaCalkowita(), orders.get(orderId).getSumaCalkowita());
+      assertEquals(1, items.list(orderId, ADMIN).size());
+      assertEquals(1, items.get(lineId, orderId, ADMIN).getIdProduktu());
+      assertEquals(order.getSumaCalkowita(), orders.get(orderId, ADMIN).getSumaCalkowita());
     } finally {
-      orders.delete(orderId);
+      orders.delete(orderId, ADMIN);
     }
   }
 }

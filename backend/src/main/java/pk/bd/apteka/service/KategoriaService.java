@@ -21,24 +21,20 @@ public class KategoriaService {
     }
 
     public Kategoria get(Integer id) {
-        Kategoria record;
         if (id == null || id < 1) throw new IllegalArgumentException("Niepoprawne ID");
         try {
-            record =
-                    jdbc.queryForObject(
-                            "SELECT id_kategorii,nazwa_kategorii,opis FROM Kategoria WHERE id_kategorii=:id",
-                            new MapSqlParameterSource().addValue("id", id).getValues(),
-                            new BeanPropertyRowMapper<>(Kategoria.class));
+            return jdbc.queryForObject(
+                    "SELECT id_kategorii,nazwa_kategorii,opis FROM Kategoria WHERE id_kategorii=:id",
+                    Map.of("id", id),
+                    new BeanPropertyRowMapper<>(Kategoria.class));
         } catch (EmptyResultDataAccessException errorItem) {
             throw new NoSuchElementException("Nie znaleziono rekordu");
         }
-        return record;
     }
 
     public List<Kategoria> list() {
-        Map<String, Object> parameters = new LinkedHashMap<>();
         return jdbc.query("SELECT id_kategorii,nazwa_kategorii,opis FROM Kategoria" +
-                " ORDER BY id_kategorii", parameters, new BeanPropertyRowMapper<>(Kategoria.class));
+                " ORDER BY id_kategorii", new BeanPropertyRowMapper<>(Kategoria.class));
     }
 
     @Transactional

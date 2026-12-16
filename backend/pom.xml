@@ -115,6 +115,8 @@
 					<apiPackage>pk.bd.apteka.api</apiPackage>
 					<modelPackage>pk.bd.apteka.dto</modelPackage>
 					<configOptions>
+						<!-- CSRF headers are enforced by the security filter, not controller arguments. -->
+						<implicitHeaders>true</implicitHeaders>
 						<interfaceOnly>true</interfaceOnly>
 						<containerDefaultToNull>true</containerDefaultToNull>
 						<useTags>true</useTags>
@@ -224,6 +226,15 @@
 						</goals>
 						<configuration>
 							<inputSpec>${project.basedir}/api/auth.yaml</inputSpec>
+						</configuration>
+					</execution>
+					<execution>
+						<id>generate-raporty</id>
+						<goals>
+							<goal>generate</goal>
+						</goals>
+						<configuration>
+							<inputSpec>${project.basedir}/api/raporty.yaml</inputSpec>
 						</configuration>
 					</execution>
 				</executions>

@@ -24,11 +24,11 @@ INSERT INTO Dostawca (id_dostawcy, nazwa_firmy, nip, telefon, email) VALUES
 -- 3. PRACOWNIK (Personel apteki: farmaceuci, kierownicy, administratorzy)
 -- Hasło dla wszystkich kont testowych: "$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6" (hasz bcrypt)
 -- ============================================================================
-INSERT INTO Pracownik (id_pracownika, login, haslo, imie, nazwisko, rola, aktywny) VALUES
-(1, 'admin_apteka', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Tomasz', 'Zarządca', 'ADMIN', 1),
-(2, 'mgr_kowalska', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Ewa', 'Kowalska', 'FARMACEUTA', 1),
-(3, 'kierownik_jan', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Jan', 'Nowakowski', 'KIEROWNIK', 1),
-(4, 'mgr_adamski', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Piotr', 'Adamski', 'FARMACEUTA', 1);
+INSERT INTO Pracownik (id_pracownika, email, haslo, imie, nazwisko, rola, aktywny) VALUES
+(1, 'admin_apteka@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Tomasz', 'Zarządca', 'ADMIN', 1),
+(2, 'mgr_kowalska@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Ewa', 'Kowalska', 'FARMACEUTA', 1),
+(3, 'kierownik_jan@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Jan', 'Nowakowski', 'KIEROWNIK', 1),
+(4, 'mgr_adamski@example.com', '$2y$10$e8T13hRkP1qL.7qK7wS6uO8d1y.wW1v4wZ.8d9a0b1c2d3e4f5g6', 'Piotr', 'Adamski', 'FARMACEUTA', 1);
 
 -- ============================================================================
 -- 4. KLIENT (Konta zarejestrowanych pacjentów)
