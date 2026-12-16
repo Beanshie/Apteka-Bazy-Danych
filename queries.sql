@@ -338,3 +338,25 @@ BEGIN
     SET FOREIGN_KEY_CHECKS = 1;
 END //
 DELIMITER ;
+-- ---------------- 13. Funkcja składowana - Obliczanie łącznych wydatków klienta ----------------
+DROP FUNCTION IF EXISTS fn_laczne_wydatki_klienta;
+
+DELIMITER //
+CREATE FUNCTION fn_laczne_wydatki_klienta(p_id_klienta INT)
+RETURNS DECIMAL(10, 2)
+DETERMINISTIC
+READS SQL DATA
+BEGIN
+    DECLARE v_wydatki DECIMAL(10, 2);
+
+    SELECT IFNULL(SUM(z.suma_calkowita), 0.00)
+    INTO v_wydatki
+    FROM Zamowienie z
+    INNER JOIN Platnosc pl ON z.id_zamowienia = pl.id_zamowienia
+    WHERE z.id_klienta = p_id_klienta
+      AND z.status_zamowienia <> 'ANULOWANE'
+      AND pl.status_platnosci = 'OPLACONA';
+
+    RETURN v_wydatki;
+END //
+DELIMITER ;
